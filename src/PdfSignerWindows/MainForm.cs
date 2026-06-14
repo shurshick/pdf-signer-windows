@@ -26,6 +26,7 @@ namespace PdfSignerWindows
         private CheckBox _detachedSignature;
         private CheckBox _saveNextToSource;
         private Button _signButton;
+        private Button _aboutButton;
         private ProgressBar _progress;
         private Label _status;
 
@@ -220,9 +221,10 @@ namespace PdfSignerWindows
         {
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.ColumnCount = 2;
+            panel.ColumnCount = 3;
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
 
             _signButton = new Button();
             _signButton.Text = _text.Sign;
@@ -235,6 +237,13 @@ namespace PdfSignerWindows
             _progress.Dock = DockStyle.Fill;
             _progress.Minimum = 0;
             panel.Controls.Add(_progress, 1, 0);
+
+            _aboutButton = new Button();
+            _aboutButton.Text = _text.About;
+            _aboutButton.Width = 120;
+            _aboutButton.Height = 32;
+            _aboutButton.Click += delegate { ShowAbout(); };
+            panel.Controls.Add(_aboutButton, 2, 0);
 
             return panel;
         }
@@ -280,6 +289,14 @@ namespace PdfSignerWindows
             }
 
             _status.Text = _cadesSigner.IsAvailable() ? _text.Ready : _text.CryptoProUnavailable;
+        }
+
+        private void ShowAbout()
+        {
+            using (AboutForm form = new AboutForm(_text))
+            {
+                form.ShowDialog(this);
+            }
         }
 
         private CertificateInfo GetSelectedCertificate()
