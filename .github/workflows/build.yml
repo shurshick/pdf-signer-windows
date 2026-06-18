@@ -38,6 +38,7 @@ jobs:
           $version = "${{ github.ref_name }}"
           if ($version.StartsWith("v")) { $version = $version.Substring(1) }
           if (-not $version -or $version -eq "main") { $version = "0.1.0-ci" }
+          $version = $version -replace '[\\/]', '-'
 
           New-Item -ItemType Directory -Force -Path artifacts\portable | Out-Null
           Copy-Item -Path src\PdfSignerWindows\bin\Release\net48\* -Destination artifacts\portable -Recurse -Force
