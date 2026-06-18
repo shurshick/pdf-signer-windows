@@ -28,6 +28,7 @@ namespace PdfSignerWindows
         private CheckBox _saveNextToSource;
         private Button _signButton;
         private Button _aboutButton;
+        private Button _diagnosticsButton;
         private ProgressBar _progress;
         private Label _status;
 
@@ -228,10 +229,11 @@ namespace PdfSignerWindows
         {
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.ColumnCount = 3;
+            panel.ColumnCount = 4;
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
 
             _signButton = new Button();
             _signButton.Text = _text.Sign;
@@ -251,6 +253,13 @@ namespace PdfSignerWindows
             _aboutButton.Height = 32;
             _aboutButton.Click += delegate { ShowAbout(); };
             panel.Controls.Add(_aboutButton, 2, 0);
+
+            _diagnosticsButton = new Button();
+            _diagnosticsButton.Text = _text.Diagnostics;
+            _diagnosticsButton.Width = 130;
+            _diagnosticsButton.Height = 32;
+            _diagnosticsButton.Click += delegate { ShowDiagnostics(); };
+            panel.Controls.Add(_diagnosticsButton, 3, 0);
 
             return panel;
         }
@@ -323,6 +332,14 @@ namespace PdfSignerWindows
             }
         }
 
+        private void ShowDiagnostics()
+        {
+            using (DiagnosticsForm form = new DiagnosticsForm(_text))
+            {
+                form.ShowDialog(this);
+            }
+        }
+
         private CertificateInfo GetSelectedCertificate()
         {
             if (_certificateGrid.CurrentRow == null)
@@ -370,8 +387,10 @@ namespace PdfSignerWindows
                 for (int i = 0; i < files.Length; i++)
                 {
                     string file = files[i];
+                    AppLogger.Info("Signing started: " + Path.GetFileName(file));
                     _status.Text = _text.SignedCount(i, files.Length) + ": " + Path.GetFileName(file);
                     await Task.Run(delegate { pdfSigningService.SignPdf(file, outputFolder, certificate, reason, createDetachedSignature, saveNextToSource); });
+                    AppLogger.Info("Signing completed: " + Path.GetFileName(file));
                     _progress.Value = i + 1;
                     _status.Text = _text.SignedCount(i + 1, files.Length);
                 }
@@ -381,8 +400,10 @@ namespace PdfSignerWindows
             }
             catch (Exception ex)
             {
-                _status.Text = _text.Failed + ": " + ex.Message;
-                MessageBox.Show(this, ex.Message, _text.Failed, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                AppLogger.Error("Signing failed", ex);
+                string message = ErrorMessageMapper.ToUserMessage(ex);
+                _status.Text = _text.Failed + ": " + message;
+                MessageBox.Show(this, message, _text.Failed, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {

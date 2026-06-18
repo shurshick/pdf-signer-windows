@@ -19,6 +19,9 @@ MVP поддерживает:
 - режим `.sig` без встроенной подписи в PDF: PDF получает только видимый штамп, а криптографическая подпись создается отдельным файлом;
 - сохранение результата в указанную папку или рядом с исходным PDF;
 - окно "О приложении" с версией, копирайтом, ссылкой на проект и проверкой обновлений;
+- окно диагностики CryptoPro/CAdESCOM с отчетом, копированием, сохранением и доступом к логам;
+- понятные сообщения для типовых ошибок CryptoPro, сертификатов, PDF и файловой системы;
+- безопасное логирование в `%LOCALAPPDATA%\PDF Signer Windows\logs\app.log`;
 - иконку приложения и установщика;
 - регистрацию деинсталлятора в стандартном списке программ Windows;
 - пакетное подписание нескольких файлов за один запуск;
@@ -53,6 +56,9 @@ MVP:
 - detached `.sig` mode without embedding a signature into the PDF: the PDF gets only a visible stamp, while the cryptographic signature is created as a separate file;
 - save outputs either to the selected output folder or next to each source PDF;
 - About dialog with version, copyright, project link, and update check;
+- CryptoPro/CAdESCOM diagnostics window with report, copy, save, and logs access;
+- friendly messages for common CryptoPro, certificate, PDF, and file-system errors;
+- sanitized logging to `%LOCALAPPDATA%\PDF Signer Windows\logs\app.log`;
 - application and installer icon;
 - uninstaller registration in the standard Windows programs list;
 - batch-sign multiple PDFs in one run;

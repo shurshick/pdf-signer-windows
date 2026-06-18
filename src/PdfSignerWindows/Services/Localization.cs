@@ -26,6 +26,13 @@ namespace PdfSignerWindows.Services
         public string DefaultReason { get { return _ru ? "Подписано в PDF Signer Windows" : "Signed with PDF Signer Windows"; } }
         public string Sign { get { return _ru ? "Подписать" : "Sign"; } }
         public string About { get { return _ru ? "О приложении" : "About"; } }
+        public string Diagnostics { get { return _ru ? "Диагностика" : "Diagnostics"; } }
+        public string DiagnosticsTitle { get { return _ru ? "Диагностика CryptoPro" : "CryptoPro Diagnostics"; } }
+        public string RunDiagnostics { get { return _ru ? "Запустить диагностику" : "Run diagnostics"; } }
+        public string CopyReport { get { return _ru ? "Скопировать отчет" : "Copy report"; } }
+        public string SaveReport { get { return _ru ? "Сохранить отчет" : "Save report"; } }
+        public string OpenLogsFolder { get { return _ru ? "Открыть папку логов" : "Open logs folder"; } }
+        public string DiagnosticsRunning { get { return _ru ? "Диагностика выполняется..." : "Diagnostics are running..."; } }
         public string AboutTitle { get { return _ru ? "О приложении" : "About"; } }
         public string VersionLabel { get { return _ru ? "Версия" : "Version"; } }
         public string CheckUpdates { get { return _ru ? "Проверить обновление" : "Check for updates"; } }
@@ -44,5 +51,6 @@ namespace PdfSignerWindows.Services
         public string UpdateAvailablePrompt(string version) { return _ru ? "Доступна новая версия " + version + ". Открыть страницу релиза для скачивания?" : "A new version " + version + " is available. Open the release page to download it?"; }
         public string SelectPdfFilter { get { return _ru ? "PDF-файлы (*.pdf)|*.pdf|Все файлы (*.*)|*.*" : "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*"; } }
         public string SelectOutputFolder { get { return _ru ? "Выберите папку для подписанных PDF" : "Select output folder for signed PDFs"; } }
+        public string TextFileFilter { get { return _ru ? "Текстовые файлы (*.txt)|*.txt|Все файлы (*.*)|*.*" : "Text files (*.txt)|*.txt|All files (*.*)|*.*"; } }
     }
 }

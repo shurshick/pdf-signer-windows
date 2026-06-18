@@ -28,6 +28,12 @@ namespace PdfSignerWindows.Services
                 throw new ArgumentNullException("certificate");
             }
 
+            string suitabilityMessage;
+            if (!CryptoProDiagnosticsService.IsSuitableForSigning(certificate.Certificate, out suitabilityMessage))
+            {
+                throw new InvalidOperationException(suitabilityMessage);
+            }
+
             string effectiveOutputDirectory = ResolveOutputDirectory(inputPath, outputDirectory, saveNextToSource);
             Directory.CreateDirectory(effectiveOutputDirectory);
             string outputPath = CreateOutputPath(inputPath, effectiveOutputDirectory);
