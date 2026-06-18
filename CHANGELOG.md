@@ -7,9 +7,11 @@
 - Added optional post-signing verification.
 - Added drag & drop handling for PDF, SIG, and P7S files.
 - Added stamp editor with page, position, size, opacity, and content settings.
+- Updated visible stamp presets and mandatory fields for ГОСТ Р 7.0.97-2025-oriented readability.
+- Added stamp readability validation and JSON profile fields for millimeter sizes and font limits.
 - Added live stamp preview and JSON stamp profiles.
 - Added persistent stamp and verification settings.
-- Expanded automated tests from 9 to 27 scenarios.
+- Expanded automated tests from 9 to 46 scenarios.
 
 ## v0.5.0-diagnostics
 

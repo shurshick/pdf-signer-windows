@@ -68,22 +68,34 @@ namespace PdfSignerWindows.Services
         public string BuiltInProfile { get { return _ru ? "Профиль" : "Profile"; } }
         public string LoadProfile { get { return _ru ? "Загрузить профиль" : "Load profile"; } }
         public string SaveProfile { get { return _ru ? "Сохранить профиль" : "Save profile"; } }
+        public string StampTemplate { get { return _ru ? "Шаблон" : "Template"; } }
         public string StampPages { get { return _ru ? "Страницы" : "Pages"; } }
         public string SpecificPage { get { return _ru ? "Номер страницы" : "Page number"; } }
         public string StampPosition { get { return _ru ? "Положение" : "Position"; } }
         public string StampSize { get { return _ru ? "Размер" : "Size"; } }
         public string Width { get { return _ru ? "Ширина" : "Width"; } }
         public string Height { get { return _ru ? "Высота" : "Height"; } }
+        public string WidthMm { get { return _ru ? "Ширина, мм" : "Width, mm"; } }
+        public string HeightMm { get { return _ru ? "Высота, мм" : "Height, mm"; } }
+        public string FontSize { get { return _ru ? "Шрифт, pt" : "Font, pt"; } }
+        public string MinFontSize { get { return _ru ? "Мин. шрифт, pt" : "Min font, pt"; } }
         public string Opacity { get { return _ru ? "Прозрачность" : "Opacity"; } }
         public string IncludeOwner { get { return _ru ? "ФИО владельца" : "Owner name"; } }
         public string IncludeOrganization { get { return _ru ? "Организация" : "Organization"; } }
+        public string IncludePosition { get { return _ru ? "Должность" : "Position"; } }
+        public string IncludeInn { get { return _ru ? "ИНН" : "INN"; } }
+        public string IncludeSnils { get { return _ru ? "СНИЛС" : "SNILS"; } }
         public string IncludeDate { get { return _ru ? "Дата подписи" : "Signing date"; } }
         public string IncludeTime { get { return _ru ? "Время подписи" : "Signing time"; } }
         public string IncludeSerial { get { return _ru ? "Серийный номер" : "Serial number"; } }
         public string IncludeThumbprint { get { return _ru ? "Отпечаток сертификата" : "Certificate thumbprint"; } }
+        public string IncludeIssuer { get { return _ru ? "Издатель сертификата" : "Certificate issuer"; } }
         public string IncludeReason { get { return _ru ? "Причина подписи" : "Signing reason"; } }
+        public string IncludeSigningDateTime { get { return _ru ? "Дата/время при метке времени" : "Date/time when timestamped"; } }
         public string IncludeCustomText { get { return _ru ? "Пользовательский текст" : "Custom text"; } }
         public string CustomText { get { return _ru ? "Текст" : "Text"; } }
+        public string StampValidationTitle { get { return _ru ? "Проверка читаемости штампа" : "Stamp readability check"; } }
+        public string ContinueSigningPrompt { get { return _ru ? "Продолжить подписание?" : "Continue signing?"; } }
         public string JsonFileFilter { get { return _ru ? "JSON-файлы (*.json)|*.json|Все файлы (*.*)|*.*" : "JSON files (*.json)|*.json|All files (*.*)|*.*"; } }
     }
 }

@@ -32,18 +32,29 @@ namespace PdfSignerWindows.Services
             }
 
             RectangleF stamp = CalculatePreviewRectangle(page, profile);
+            StampValidationResult validation = StampLayoutValidator.Validate(profile, stampText);
+            string textToDraw = string.IsNullOrWhiteSpace(validation.WrappedText) ? stampText : validation.WrappedText;
             Color blue = Color.FromArgb(0, 74, 173);
             int alpha = Math.Max(0, Math.Min(255, (int)(255f * profile.OpacityPercent / 100f)));
             using (Pen pen = new Pen(Color.FromArgb(alpha, blue), 2f))
             using (Brush brush = new SolidBrush(Color.FromArgb(alpha, blue)))
-            using (Font font = new Font("Segoe UI", CalculateFontSize(profile), FontStyle.Regular))
+            using (Font font = new Font("Segoe UI", validation.FontSize, FontStyle.Regular))
             using (StringFormat format = new StringFormat())
             {
                 format.Trimming = StringTrimming.EllipsisWord;
                 format.FormatFlags = StringFormatFlags.LineLimit;
                 graphics.DrawRectangle(pen, stamp.X, stamp.Y, stamp.Width, stamp.Height);
                 RectangleF textRect = new RectangleF(stamp.X + 7, stamp.Y + 7, Math.Max(1, stamp.Width - 14), Math.Max(1, stamp.Height - 14));
-                graphics.DrawString(stampText ?? string.Empty, font, brush, textRect, format);
+                graphics.DrawString(textToDraw ?? string.Empty, font, brush, textRect, format);
+            }
+
+            if (validation.HasWarnings || !validation.IsValid)
+            {
+                using (Brush warning = new SolidBrush(Color.FromArgb(180, 40, 30)))
+                using (Font font = new Font("Segoe UI", 8f, FontStyle.Bold))
+                {
+                    graphics.DrawString("Предупреждение: текст может не помещаться или быть плохо читаемым.", font, warning, page.Left + 8, page.Bottom - 22);
+                }
             }
         }
 
@@ -83,19 +94,5 @@ namespace PdfSignerWindows.Services
             return new RectangleF(x, y, width, height);
         }
 
-        private static float CalculateFontSize(StampProfile profile)
-        {
-            if (profile.SizeMode == StampSizeMode.Small)
-            {
-                return 6.5f;
-            }
-
-            if (profile.SizeMode == StampSizeMode.Large)
-            {
-                return 8.5f;
-            }
-
-            return 7.5f;
-        }
     }
 }

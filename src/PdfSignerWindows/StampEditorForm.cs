@@ -16,22 +16,31 @@ namespace PdfSignerWindows
         private ComboBox _pageMode;
         private ComboBox _positionMode;
         private ComboBox _sizeMode;
+        private ComboBox _templateName;
         private ComboBox _builtInProfiles;
         private NumericUpDown _specificPage;
         private NumericUpDown _x;
         private NumericUpDown _y;
         private NumericUpDown _width;
         private NumericUpDown _height;
+        private NumericUpDown _fontSize;
+        private NumericUpDown _minFontSize;
         private TrackBar _opacity;
         private CheckBox _owner;
         private CheckBox _organization;
+        private CheckBox _position;
+        private CheckBox _inn;
+        private CheckBox _snils;
         private CheckBox _date;
         private CheckBox _time;
         private CheckBox _serial;
         private CheckBox _thumbprint;
+        private CheckBox _issuer;
         private CheckBox _reason;
+        private CheckBox _signingDateTime;
         private CheckBox _customEnabled;
         private TextBox _customText;
+        private Label _warning;
         private bool _loadingControls;
 
         public StampEditorForm(Localization text, StampProfile profile)
@@ -113,7 +122,7 @@ namespace PdfSignerWindows
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.Controls.Add(layout);
 
-            _builtInProfiles = AddCombo(layout, _text.BuiltInProfile, new[] { "Default", "Minimal", "Corporate" });
+            _builtInProfiles = AddCombo(layout, _text.BuiltInProfile, new[] { "ГОСТ минимальный", "ГОСТ стандартный", "ГОСТ подробный" });
             _builtInProfiles.SelectedIndexChanged += delegate { ApplyBuiltInProfile(); };
 
             Button load = AddButton(layout, _text.LoadProfile);
@@ -121,14 +130,21 @@ namespace PdfSignerWindows
             Button save = AddButton(layout, _text.SaveProfile);
             save.Click += delegate { SaveProfileFile(); };
 
+            _templateName = AddCombo(layout, _text.StampTemplate, Enum.GetNames(typeof(StampTemplateName)));
             _pageMode = AddCombo(layout, _text.StampPages, Enum.GetNames(typeof(StampPageMode)));
             _specificPage = AddNumber(layout, _text.SpecificPage, 1, 999, 1);
             _positionMode = AddCombo(layout, _text.StampPosition, Enum.GetNames(typeof(StampPositionMode)));
             _x = AddNumber(layout, "X", 0, 2000, 36);
             _y = AddNumber(layout, "Y", 0, 2000, 36);
-            _sizeMode = AddCombo(layout, _text.StampSize, Enum.GetNames(typeof(StampSizeMode)));
-            _width = AddNumber(layout, _text.Width, 120, 600, 220);
-            _height = AddNumber(layout, _text.Height, 54, 300, 94);
+            _sizeMode = AddCombo(layout, _text.StampSize, new[] { "Minimal", "Standard", "Detailed", "Custom" });
+            _width = AddNumber(layout, _text.WidthMm, 60, 200, 90);
+            _height = AddNumber(layout, _text.HeightMm, 20, 100, 35);
+            _fontSize = AddNumber(layout, _text.FontSize, 6, 16, 7);
+            _fontSize.DecimalPlaces = 1;
+            _fontSize.Increment = 0.5M;
+            _minFontSize = AddNumber(layout, _text.MinFontSize, 6, 16, 7);
+            _minFontSize.DecimalPlaces = 1;
+            _minFontSize.Increment = 0.5M;
 
             AddLabel(layout, _text.Opacity);
             _opacity = new TrackBar();
@@ -141,11 +157,16 @@ namespace PdfSignerWindows
 
             _owner = AddCheck(layout, _text.IncludeOwner);
             _organization = AddCheck(layout, _text.IncludeOrganization);
+            _position = AddCheck(layout, _text.IncludePosition);
+            _inn = AddCheck(layout, _text.IncludeInn);
+            _snils = AddCheck(layout, _text.IncludeSnils);
             _date = AddCheck(layout, _text.IncludeDate);
             _time = AddCheck(layout, _text.IncludeTime);
             _serial = AddCheck(layout, _text.IncludeSerial);
             _thumbprint = AddCheck(layout, _text.IncludeThumbprint);
+            _issuer = AddCheck(layout, _text.IncludeIssuer);
             _reason = AddCheck(layout, _text.IncludeReason);
+            _signingDateTime = AddCheck(layout, _text.IncludeSigningDateTime);
             _customEnabled = AddCheck(layout, _text.IncludeCustomText);
 
             AddLabel(layout, _text.CustomText);
@@ -155,6 +176,15 @@ namespace PdfSignerWindows
             _customText.Dock = DockStyle.Fill;
             _customText.TextChanged += delegate { UpdatePreview(); };
             layout.Controls.Add(_customText, 1, layout.RowCount - 1);
+
+            layout.RowCount++;
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+            _warning = new Label();
+            _warning.Dock = DockStyle.Fill;
+            _warning.ForeColor = Color.FromArgb(180, 40, 30);
+            _warning.TextAlign = ContentAlignment.MiddleLeft;
+            layout.Controls.Add(_warning, 0, layout.RowCount - 1);
+            layout.SetColumnSpan(_warning, 2);
 
             return panel;
         }
@@ -226,22 +256,30 @@ namespace PdfSignerWindows
             _loadingControls = true;
             try
             {
+                _templateName.SelectedItem = _profile.TemplateName.ToString();
                 _pageMode.SelectedItem = _profile.PageMode.ToString();
                 _specificPage.Value = _profile.SpecificPage;
                 _positionMode.SelectedItem = _profile.PositionMode.ToString();
-                _sizeMode.SelectedItem = _profile.SizeMode.ToString();
+                _sizeMode.SelectedItem = ToEditorSize(_profile.SizeMode);
                 _x.Value = (decimal)_profile.X;
                 _y.Value = (decimal)_profile.Y;
-                _width.Value = (decimal)_profile.Width;
-                _height.Value = (decimal)_profile.Height;
+                _width.Value = Clamp(_profile.WidthMm, _width.Minimum, _width.Maximum);
+                _height.Value = Clamp(_profile.HeightMm, _height.Minimum, _height.Maximum);
+                _fontSize.Value = Clamp((decimal)_profile.FontSize, _fontSize.Minimum, _fontSize.Maximum);
+                _minFontSize.Value = Clamp((decimal)_profile.MinFontSize, _minFontSize.Minimum, _minFontSize.Maximum);
                 _opacity.Value = _profile.OpacityPercent;
                 _owner.Checked = _profile.IncludeOwner;
                 _organization.Checked = _profile.IncludeOrganization;
+                _position.Checked = _profile.IncludePosition;
+                _inn.Checked = _profile.IncludeInn;
+                _snils.Checked = _profile.IncludeSnils;
                 _date.Checked = _profile.IncludeDate;
                 _time.Checked = _profile.IncludeTime;
                 _serial.Checked = _profile.IncludeSerialNumber;
                 _thumbprint.Checked = _profile.IncludeThumbprint;
+                _issuer.Checked = _profile.IncludeIssuer;
                 _reason.Checked = _profile.IncludeReason;
+                _signingDateTime.Checked = _profile.IncludeSigningDateTime;
                 _customEnabled.Checked = _profile.IncludeCustomText;
                 _customText.Text = _profile.CustomText ?? string.Empty;
             }
@@ -255,22 +293,30 @@ namespace PdfSignerWindows
 
         private void ReadProfileFromControls()
         {
+            _profile.TemplateName = (StampTemplateName)Enum.Parse(typeof(StampTemplateName), Convert.ToString(_templateName.SelectedItem));
             _profile.PageMode = (StampPageMode)Enum.Parse(typeof(StampPageMode), Convert.ToString(_pageMode.SelectedItem));
             _profile.SpecificPage = (int)_specificPage.Value;
             _profile.PositionMode = (StampPositionMode)Enum.Parse(typeof(StampPositionMode), Convert.ToString(_positionMode.SelectedItem));
-            _profile.SizeMode = (StampSizeMode)Enum.Parse(typeof(StampSizeMode), Convert.ToString(_sizeMode.SelectedItem));
+            _profile.SizeMode = ParseEditorSize(Convert.ToString(_sizeMode.SelectedItem));
             _profile.X = (float)_x.Value;
             _profile.Y = (float)_y.Value;
-            _profile.Width = (float)_width.Value;
-            _profile.Height = (float)_height.Value;
+            _profile.WidthMm = (float)_width.Value;
+            _profile.HeightMm = (float)_height.Value;
+            _profile.FontSize = (float)_fontSize.Value;
+            _profile.MinFontSize = (float)_minFontSize.Value;
             _profile.OpacityPercent = _opacity.Value;
             _profile.IncludeOwner = _owner.Checked;
             _profile.IncludeOrganization = _organization.Checked;
+            _profile.IncludePosition = _position.Checked;
+            _profile.IncludeInn = _inn.Checked;
+            _profile.IncludeSnils = _snils.Checked;
             _profile.IncludeDate = _date.Checked;
             _profile.IncludeTime = _time.Checked;
             _profile.IncludeSerialNumber = _serial.Checked;
             _profile.IncludeThumbprint = _thumbprint.Checked;
+            _profile.IncludeIssuer = _issuer.Checked;
             _profile.IncludeReason = _reason.Checked;
+            _profile.IncludeSigningDateTime = _signingDateTime.Checked;
             _profile.IncludeCustomText = _customEnabled.Checked;
             _profile.CustomText = _customText.Text;
             _profile.Normalize();
@@ -278,18 +324,31 @@ namespace PdfSignerWindows
 
         private void UpdatePreview()
         {
-            if (_loadingControls || _pageMode == null || _pageMode.SelectedItem == null || _positionMode.SelectedItem == null || _sizeMode.SelectedItem == null)
+            if (_loadingControls || _templateName == null || _templateName.SelectedItem == null || _pageMode == null || _pageMode.SelectedItem == null || _positionMode.SelectedItem == null || _sizeMode.SelectedItem == null)
             {
                 return;
             }
 
             ReadProfileFromControls();
+            StampValidationResult validation = StampLayoutValidator.Validate(_profile, StampTextBuilder.Build(_profile, null, _text.DefaultReason, DateTime.Now, _profile.IncludeSigningDateTime));
+            if (!validation.IsValid)
+            {
+                _warning.Text = string.Join(" ", validation.Errors);
+            }
+            else if (validation.HasWarnings)
+            {
+                _warning.Text = string.Join(" ", validation.Warnings);
+            }
+            else
+            {
+                _warning.Text = string.Empty;
+            }
             _preview.Invalidate();
         }
 
         private void RedrawPreview(Graphics graphics)
         {
-            string text = StampTextBuilder.Build(_profile, null, _text.DefaultReason, DateTime.Now);
+            string text = StampTextBuilder.Build(_profile, null, _text.DefaultReason, DateTime.Now, _profile.IncludeSigningDateTime);
             StampPreviewRenderer.Draw(graphics, _preview.ClientRectangle, _profile, text);
         }
 
@@ -330,6 +389,37 @@ namespace PdfSignerWindows
             {
                 _profiles.SaveProfile(dialog.FileName, _profile);
             }
+        }
+
+        private static StampSizeMode ParseEditorSize(string value)
+        {
+            if (string.Equals(value, "Minimal", StringComparison.OrdinalIgnoreCase)) return StampSizeMode.Minimal;
+            if (string.Equals(value, "Standard", StringComparison.OrdinalIgnoreCase)) return StampSizeMode.Standard;
+            if (string.Equals(value, "Detailed", StringComparison.OrdinalIgnoreCase)) return StampSizeMode.Detailed;
+            return StampSizeMode.Custom;
+        }
+
+        private static string ToEditorSize(StampSizeMode mode)
+        {
+            if (mode == StampSizeMode.Small || mode == StampSizeMode.Minimal) return "Minimal";
+            if (mode == StampSizeMode.Large || mode == StampSizeMode.Detailed) return "Detailed";
+            if (mode == StampSizeMode.Custom) return "Custom";
+            return "Standard";
+        }
+
+        private static decimal Clamp(float value, decimal min, decimal max)
+        {
+            decimal result = (decimal)value;
+            if (result < min) return min;
+            if (result > max) return max;
+            return result;
+        }
+
+        private static decimal Clamp(decimal value, decimal min, decimal max)
+        {
+            if (value < min) return min;
+            if (value > max) return max;
+            return value;
         }
     }
 }

@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Drawing;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Serialization;
+using System.Security.Cryptography.X509Certificates;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
 using PdfSignerWindows.Models;
@@ -42,6 +46,25 @@ namespace PdfSignerWindows.Tests
             Run("reports: HTML contains escaped text", HtmlReportEscapesText);
             Run("post-signing verification: success", PostSigningVerificationSuccess);
             Run("post-signing verification: failure", PostSigningVerificationFailure);
+            Run("stamp gost: minimal template", GostMinimalStamp);
+            Run("stamp gost: standard template", GostStandardStamp);
+            Run("stamp gost: detailed template", GostDetailedStamp);
+            Run("stamp gost: mandatory phrase", GostMandatoryPhrase);
+            Run("stamp gost: certificate serial", GostCertificateSerial);
+            Run("stamp gost: owner name", GostOwnerName);
+            Run("stamp gost: validity range", GostValidityRange);
+            Run("stamp gost: signing time with trusted timestamp", GostSigningTimeWithTimestamp);
+            Run("stamp gost: no signing time without trusted timestamp", GostNoSigningTimeWithoutTimestamp);
+            Run("stamp gost: wrap long owner", GostWrapLongOwner);
+            Run("stamp gost: wrap long serial", GostWrapLongSerial);
+            Run("stamp gost: warning when too small", GostWarningWhenTooSmall);
+            Run("stamp gost: custom size minimum", GostCustomSizeMinimum);
+            Run("stamp gost: damaged JSON does not crash", GostDamagedJson);
+            Run("stamp gost: font minimum", GostFontMinimum);
+            Run("stamp gost: preview without certificate", GostPreviewWithoutCertificate);
+            Run("stamp gost: custom template", GostCustomTemplate);
+            Run("stamp gost: JSON contains new fields", GostJsonContainsNewFields);
+            Run("stamp gost: opacity warning", GostOpacityWarning);
 
             if (_failures > 0)
             {
@@ -223,7 +246,7 @@ namespace PdfSignerWindows.Tests
 
         private static void GenerateStampText()
         {
-            StampProfile profile = new StampProfile { IncludeCustomText = true, CustomText = "Custom line" };
+            StampProfile profile = new StampProfile { IncludeReason = true, IncludeCustomText = true, CustomText = "Custom line" };
             string text = StampTextBuilder.Build(profile, null, "Reason", DateTime.Now);
             AssertContains(text, "Reason");
             AssertContains(text, "Custom line");
@@ -286,6 +309,139 @@ namespace PdfSignerWindows.Tests
         {
             SignatureVerificationReport report = new PostSigningVerificationService(new MockSignatureVerifier(VerificationStatus.INVALID)).VerifyCreatedSignature("signed.pdf");
             Assert(report.Status == VerificationStatus.INVALID, "Expected failed post-signing verification.");
+        }
+
+        private static void GostMinimalStamp()
+        {
+            StampProfile profile = new StampProfile { TemplateName = StampTemplateName.GostMinimal, SizeMode = StampSizeMode.Minimal };
+            profile.Normalize();
+            string text = StampTextBuilder.Build(profile, TestCertificate(), "Reason", new DateTime(2026, 6, 18), false);
+            AssertContains(text, "Документ подписан электронной подписью");
+            Assert(!text.Contains("Отпечаток"), "Minimal stamp should not include thumbprint.");
+        }
+
+        private static void GostStandardStamp()
+        {
+            StampProfile profile = new StampProfile { TemplateName = StampTemplateName.GostStandard, SizeMode = StampSizeMode.Standard };
+            profile.Normalize();
+            Assert(profile.WidthMm == 90f && profile.HeightMm == 35f, "Standard size mismatch.");
+        }
+
+        private static void GostDetailedStamp()
+        {
+            StampProfile profile = new StampProfile { TemplateName = StampTemplateName.GostDetailed, SizeMode = StampSizeMode.Detailed, IncludeThumbprint = true, IncludeIssuer = true };
+            profile.Normalize();
+            string text = StampTextBuilder.Build(profile, TestCertificate(), "Reason", DateTime.Now, false);
+            AssertContains(text, "Отпечаток");
+            AssertContains(text, "Издатель");
+        }
+
+        private static void GostMandatoryPhrase()
+        {
+            AssertContains(StampTextBuilder.Build(new StampProfile(), TestCertificate(), "", DateTime.Now), "Документ подписан электронной подписью");
+        }
+
+        private static void GostCertificateSerial()
+        {
+            AssertContains(StampTextBuilder.Build(new StampProfile(), TestCertificate(), "", DateTime.Now), "ABC123");
+        }
+
+        private static void GostOwnerName()
+        {
+            AssertContains(StampTextBuilder.Build(new StampProfile(), TestCertificate(), "", DateTime.Now), "Иванов Иван Иванович");
+        }
+
+        private static void GostValidityRange()
+        {
+            string text = StampTextBuilder.Build(new StampProfile(), TestCertificate(), "", DateTime.Now);
+            AssertContains(text, "01.01.2026");
+            AssertContains(text, "31.12.2026");
+        }
+
+        private static void GostSigningTimeWithTimestamp()
+        {
+            string text = StampTextBuilder.Build(new StampProfile(), TestCertificate(), "", new DateTime(2026, 6, 18, 14, 30, 0), true);
+            AssertContains(text, "Подписано: 18.06.2026 14:30:00");
+        }
+
+        private static void GostNoSigningTimeWithoutTimestamp()
+        {
+            string text = StampTextBuilder.Build(new StampProfile(), TestCertificate(), "", new DateTime(2026, 6, 18, 14, 30, 0), false);
+            Assert(!text.Contains("Подписано:"), "Signing time should not be included without trusted timestamp.");
+        }
+
+        private static void GostWrapLongOwner()
+        {
+            string wrapped = StampTextBuilder.WrapText("Владелец: Очень Длинная Фамилия Имя Отчество Для Проверки Переноса", 24);
+            Assert(wrapped.Contains(Environment.NewLine), "Long owner was not wrapped.");
+        }
+
+        private static void GostWrapLongSerial()
+        {
+            string wrapped = StampTextBuilder.WrapText("Сертификат: 00112233445566778899AABBCCDDEEFF", 22);
+            Assert(wrapped.Contains(Environment.NewLine), "Long serial was not wrapped.");
+        }
+
+        private static void GostWarningWhenTooSmall()
+        {
+            StampProfile profile = new StampProfile { TemplateName = StampTemplateName.Custom, SizeMode = StampSizeMode.Custom, WidthMm = 60, HeightMm = 20, FontSize = 7, MinFontSize = 6 };
+            string text = "Документ подписан электронной подписью" + Environment.NewLine + new string('А', 500);
+            StampValidationResult result = StampLayoutValidator.Validate(profile, text);
+            Assert(result.HasWarnings, "Expected readability warning.");
+        }
+
+        private static void GostCustomSizeMinimum()
+        {
+            StampProfile profile = new StampProfile { TemplateName = StampTemplateName.Custom, SizeMode = StampSizeMode.Custom, WidthMm = 10, HeightMm = 5 };
+            profile.Normalize();
+            Assert(profile.WidthMm >= 60f && profile.HeightMm >= 20f, "Custom size minimum was not enforced.");
+        }
+
+        private static void GostDamagedJson()
+        {
+            string path = TempFile(".json");
+            File.WriteAllText(path, "{ broken json", System.Text.Encoding.UTF8);
+            StampProfile profile = new StampProfileService().LoadProfile(path);
+            Assert(profile != null, "Damaged JSON should return a default profile.");
+        }
+
+        private static void GostFontMinimum()
+        {
+            StampProfile profile = new StampProfile { TemplateName = StampTemplateName.Custom, SizeMode = StampSizeMode.Custom, WidthMm = 70, HeightMm = 25, FontSize = 2, MinFontSize = 2 };
+            profile.Normalize();
+            Assert(profile.FontSize >= 6f && profile.MinFontSize >= 6f, "Font minimum was not enforced.");
+        }
+
+        private static void GostPreviewWithoutCertificate()
+        {
+            using (Bitmap bitmap = new Bitmap(320, 420))
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                StampPreviewRenderer.Draw(graphics, new System.Drawing.Rectangle(0, 0, 320, 420), new StampProfile(), StampTextBuilder.Build(new StampProfile(), null, "", DateTime.Now));
+            }
+        }
+
+        private static void GostCustomTemplate()
+        {
+            StampProfile profile = new StampProfile { TemplateName = StampTemplateName.Custom, SizeMode = StampSizeMode.Custom, WidthMm = 90, HeightMm = 35, CustomText = "Сертификат: {CertificateSerialNumber}" };
+            string text = StampTextBuilder.Build(profile, TestCertificate(), "", DateTime.Now);
+            AssertContains(text, "ABC123");
+        }
+
+        private static void GostJsonContainsNewFields()
+        {
+            string path = TempFile(".json");
+            new StampProfileService().SaveProfile(path, new StampProfile());
+            string json = File.ReadAllText(path);
+            AssertContains(json, "templateName");
+            AssertContains(json, "widthMm");
+        }
+
+        private static void GostOpacityWarning()
+        {
+            StampProfile profile = new StampProfile { OpacityPercent = 25 };
+            StampValidationResult result = StampLayoutValidator.Validate(profile, StampTextBuilder.Build(profile, TestCertificate(), "", DateTime.Now));
+            Assert(result.HasWarnings, "Expected opacity warning.");
         }
 
         private static CryptoProDiagnosticsService CreateService(
@@ -382,6 +538,29 @@ namespace PdfSignerWindows.Tests
                 SignatureContainerValid = status == VerificationStatus.VALID
             };
         }
+
+        private static CertificateInfo TestCertificate()
+        {
+            CertificateInfo info = (CertificateInfo)FormatterServices.GetUninitializedObject(typeof(CertificateInfo));
+            SetProperty(info, "Thumbprint", "00112233445566778899AABBCCDDEEFF00112233");
+            SetProperty(info, "Subject", "CN=Иванов Иван Иванович, SERIALNUMBER=ABC123, O=Ромашка, ИНН=123456789012, СНИЛС=12345678901");
+            SetProperty(info, "Issuer", "CN=Тестовый УЦ");
+            SetProperty(info, "NotBefore", new DateTime(2026, 1, 1));
+            SetProperty(info, "NotAfter", new DateTime(2026, 12, 31));
+            SetProperty(info, "DisplayName", "Иванов Иван Иванович");
+            SetProperty(info, "Certificate", null);
+            return info;
+        }
+
+        private static void SetProperty(object target, string propertyName, object value)
+        {
+            FieldInfo field = target.GetType().GetField("<" + propertyName + ">k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (field != null)
+            {
+                field.SetValue(target, value);
+            }
+        }
+
 
         private static void Run(string name, Action test)
         {

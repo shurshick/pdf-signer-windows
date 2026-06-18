@@ -2,7 +2,7 @@ name: Build Windows
 
 on:
   push:
-    branches: [ main, feature/v0.5.0-diagnostics, feature/v0.7.0-verification-stamp-editor ]
+    branches: [ main, feature/v0.5.0-diagnostics, feature/v0.7.0-verification-stamp-editor, feature/v0.7.0-stamp-gost-hotfix ]
     tags: [ 'v*' ]
   workflow_dispatch:
 

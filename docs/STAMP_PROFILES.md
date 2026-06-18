@@ -6,9 +6,11 @@
 
 Встроенные профили:
 
-- `Default` - стандартный штамп с владельцем, датой, временем, причиной и отпечатком сертификата;
-- `Minimal` - компактный штамп без причины и отпечатка;
-- `Corporate` - расширенный штамп с организацией, серийным номером и пользовательским текстом.
+- `ГОСТ минимальный` - 70x25 мм, только обязательные поля;
+- `ГОСТ стандартный` - 90x35 мм, обязательные поля;
+- `ГОСТ подробный` - 120x45 мм, обязательные и расширенные поля.
+
+JSON-профиль хранит `templateName`, `widthMm`, `heightMm`, `pageMode`, `positionMode`, `customX`, `customY`, `fontSize`, `minFontSize`, `showOrganization`, `showPosition`, `showInn`, `showSnils`, `showThumbprint`, `showIssuer`, `showReason`, `showSigningDateTime` и `customText`.
 
 Настройки между запусками сохраняются в:
 
@@ -27,4 +29,4 @@
 
 Stamp profiles are JSON files. They can be saved and loaded from the stamp editor.
 
-Built-in profiles are `Default`, `Minimal`, and `Corporate`. User settings are stored under `%LOCALAPPDATA%\PDF Signer Windows\settings.json`.
+Built-in profiles are `ГОСТ минимальный`, `ГОСТ стандартный`, and `ГОСТ подробный`. User settings are stored under `%LOCALAPPDATA%\PDF Signer Windows\settings.json`.

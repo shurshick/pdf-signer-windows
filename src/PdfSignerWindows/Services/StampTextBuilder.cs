@@ -10,15 +10,32 @@ namespace PdfSignerWindows.Services
     {
         public static string Build(StampProfile profile, AppCertificateInfo certificate, string reason, DateTime signDate)
         {
+            return Build(profile, certificate, reason, signDate, false);
+        }
+
+        public static string Build(StampProfile profile, AppCertificateInfo certificate, string reason, DateTime signDate, bool hasTrustedTimestamp)
+        {
             if (profile == null)
             {
                 profile = new StampProfile();
             }
 
-            List<string> lines = new List<string>();
-            if (profile.IncludeOwner)
+            profile.Normalize();
+            if (profile.TemplateName == StampTemplateName.Custom && !string.IsNullOrWhiteSpace(profile.CustomText))
             {
-                lines.Add("Digitally signed by: " + (certificate == null ? "-" : certificate.DisplayName));
+                return ExpandTemplate(profile.CustomText, profile, certificate, reason, signDate, hasTrustedTimestamp);
+            }
+
+            List<string> lines = new List<string>();
+            lines.Add("Документ подписан электронной подписью");
+            lines.Add("Сертификат: " + CertificateSerial(certificate));
+            lines.Add("Владелец: " + OwnerName(certificate));
+            lines.Add("Действителен: с " + DateOnly(certificate == null ? (DateTime?)null : certificate.NotBefore)
+                + " по " + DateOnly(certificate == null ? (DateTime?)null : certificate.NotAfter));
+
+            if (hasTrustedTimestamp || profile.IncludeSigningDateTime)
+            {
+                lines.Add("Подписано: " + signDate.ToString("dd.MM.yyyy HH:mm:ss"));
             }
 
             if (profile.IncludeOrganization)
@@ -26,36 +43,50 @@ namespace PdfSignerWindows.Services
                 string organization = ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "O");
                 if (!string.IsNullOrWhiteSpace(organization))
                 {
-                    lines.Add("Organization: " + organization);
+                    lines.Add("Организация: " + organization);
                 }
             }
 
-            if (profile.IncludeDate && profile.IncludeTime)
+            if (profile.IncludePosition)
             {
-                lines.Add("Date: " + signDate.ToString("yyyy-MM-dd HH:mm:ss"));
-            }
-            else if (profile.IncludeDate)
-            {
-                lines.Add("Date: " + signDate.ToString("yyyy-MM-dd"));
-            }
-            else if (profile.IncludeTime)
-            {
-                lines.Add("Time: " + signDate.ToString("HH:mm:ss"));
+                string position = ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "T");
+                if (!string.IsNullOrWhiteSpace(position))
+                {
+                    lines.Add("Должность: " + position);
+                }
             }
 
-            if (profile.IncludeReason && !string.IsNullOrWhiteSpace(reason))
+            if (profile.IncludeInn)
             {
-                lines.Add("Reason: " + reason);
+                string inn = ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "ИНН");
+                if (!string.IsNullOrWhiteSpace(inn))
+                {
+                    lines.Add("ИНН: " + inn);
+                }
             }
 
-            if (profile.IncludeSerialNumber && certificate != null && certificate.Certificate != null)
+            if (profile.IncludeSnils)
             {
-                lines.Add("Serial: " + certificate.Certificate.SerialNumber);
+                string snils = ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "СНИЛС");
+                if (!string.IsNullOrWhiteSpace(snils))
+                {
+                    lines.Add("СНИЛС: " + snils);
+                }
             }
 
             if (profile.IncludeThumbprint)
             {
-                lines.Add("Cert SHA-1: " + FormatHash(certificate == null ? string.Empty : certificate.Thumbprint));
+                lines.Add("Отпечаток: " + FormatHash(certificate == null ? string.Empty : certificate.Thumbprint));
+            }
+
+            if (profile.IncludeIssuer && certificate != null)
+            {
+                lines.Add("Издатель: " + certificate.Issuer);
+            }
+
+            if (profile.IncludeReason && !string.IsNullOrWhiteSpace(reason))
+            {
+                lines.Add("Причина: " + reason);
             }
 
             if (profile.IncludeCustomText && !string.IsNullOrWhiteSpace(profile.CustomText))
@@ -71,6 +102,23 @@ namespace PdfSignerWindows.Services
             }
 
             return string.Join(Environment.NewLine, lines.ToArray());
+        }
+
+        public static string ExpandTemplate(string template, StampProfile profile, AppCertificateInfo certificate, string reason, DateTime signDate, bool hasTrustedTimestamp)
+        {
+            string value = template ?? string.Empty;
+            value = value.Replace("{CertificateSerialNumber}", CertificateSerial(certificate));
+            value = value.Replace("{OwnerFullName}", OwnerName(certificate));
+            value = value.Replace("{ValidFrom}", DateOnly(certificate == null ? (DateTime?)null : certificate.NotBefore));
+            value = value.Replace("{ValidTo}", DateOnly(certificate == null ? (DateTime?)null : certificate.NotAfter));
+            value = value.Replace("{SigningDateTime}", hasTrustedTimestamp || (profile != null && profile.IncludeSigningDateTime) ? signDate.ToString("dd.MM.yyyy HH:mm:ss") : string.Empty);
+            value = value.Replace("{Organization}", ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "O"));
+            value = value.Replace("{Inn}", ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "ИНН"));
+            value = value.Replace("{Snils}", ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "СНИЛС"));
+            value = value.Replace("{Thumbprint}", FormatHash(certificate == null ? string.Empty : certificate.Thumbprint));
+            value = value.Replace("{Issuer}", certificate == null ? string.Empty : certificate.Issuer);
+            value = value.Replace("{Reason}", reason ?? string.Empty);
+            return value.Trim();
         }
 
         public static string WrapText(string text, int maxLineLength)
@@ -128,6 +176,46 @@ namespace PdfSignerWindows.Services
 
             Match match = Regex.Match(subject, "(^|,\\s*)" + Regex.Escape(key) + "=([^,]+)");
             return match.Success ? match.Groups[2].Value.Trim() : string.Empty;
+        }
+
+        private static string CertificateSerial(AppCertificateInfo certificate)
+        {
+            if (certificate == null)
+            {
+                return "-";
+            }
+
+            if (certificate.Certificate != null)
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(certificate.Certificate.SerialNumber))
+                    {
+                        return certificate.Certificate.SerialNumber;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            string serial = ExtractSubjectPart(certificate.Subject, "SERIALNUMBER");
+            return string.IsNullOrWhiteSpace(serial) ? "-" : serial;
+        }
+
+        private static string OwnerName(AppCertificateInfo certificate)
+        {
+            if (certificate == null || string.IsNullOrWhiteSpace(certificate.DisplayName))
+            {
+                return "-";
+            }
+
+            return certificate.DisplayName;
+        }
+
+        private static string DateOnly(DateTime? value)
+        {
+            return value.HasValue ? value.Value.ToString("dd.MM.yyyy") : "-";
         }
     }
 }

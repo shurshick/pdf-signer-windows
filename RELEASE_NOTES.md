@@ -11,7 +11,9 @@ Prerelease focused on signature verification and visible stamp customization.
 - Optional verification after signing.
 - Drag & drop for signing and verification inputs.
 - Stamp editor with live preview.
-- JSON stamp profiles and built-in Default, Minimal, and Corporate profiles.
+- GOST-oriented visual stamp presets and mandatory fields.
+- Stamp readability validation with wrapping and font-size floor.
+- JSON stamp profiles and built-in GOST minimal, standard, and detailed profiles.
 - Persistent settings for stamp and verification options.
 
 ### Compatibility

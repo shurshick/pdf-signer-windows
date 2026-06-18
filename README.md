@@ -25,7 +25,8 @@ MVP поддерживает:
 - опциональная проверка подписи после создания;
 - drag & drop для PDF, SIG и P7S;
 - редактор видимого штампа с preview;
-- профили штампа в JSON и встроенные профили Default, Minimal, Corporate;
+- ГОСТ-ориентированные пресеты штампа и обязательные поля реквизита подписи;
+- профили штампа в JSON и встроенные профили ГОСТ минимальный, стандартный, подробный;
 - сохранение настроек штампа и проверки между запусками;
 - понятные сообщения для типовых ошибок CryptoPro, сертификатов, PDF и файловой системы;
 - безопасное логирование в `%LOCALAPPDATA%\PDF Signer Windows\logs\app.log`;
@@ -69,7 +70,8 @@ MVP:
 - optional verification after signing;
 - drag & drop for PDF, SIG, and P7S;
 - visible stamp editor with preview;
-- JSON stamp profiles and built-in Default, Minimal, and Corporate profiles;
+- GOST-oriented stamp presets and mandatory signature mark fields;
+- JSON stamp profiles and built-in GOST minimal, standard, and detailed profiles;
 - persistent stamp and verification settings;
 - friendly messages for common CryptoPro, certificate, PDF, and file-system errors;
 - sanitized logging to `%LOCALAPPDATA%\PDF Signer Windows\logs\app.log`;
@@ -96,6 +98,7 @@ See [docs/technical-decisions.md](docs/technical-decisions.md) for the compatibi
 - [Signature verification](docs/SIGNATURE_VERIFICATION.md)
 - [Stamp editor](docs/STAMP_EDITOR.md)
 - [Stamp profiles](docs/STAMP_PROFILES.md)
+- [Stamp GOST requirements](docs/STAMP_GOST_REQUIREMENTS.md)
 - [CryptoPro diagnostics](docs/CRYPTOPRO_DIAGNOSTICS.md)
 
 ## Runtime Requirements

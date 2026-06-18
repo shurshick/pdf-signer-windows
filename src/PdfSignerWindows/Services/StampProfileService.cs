@@ -32,33 +32,49 @@ namespace PdfSignerWindows.Services
 
         public IList<StampProfile> BuiltInProfiles()
         {
-            StampProfile defaultProfile = new StampProfile { Name = "Default" };
-
             StampProfile minimal = new StampProfile
             {
-                Name = "Minimal",
-                SizeMode = StampSizeMode.Small,
-                IncludeReason = false,
-                IncludeSerialNumber = false,
+                Name = "ГОСТ минимальный",
+                TemplateName = StampTemplateName.GostMinimal,
+                SizeMode = StampSizeMode.Minimal,
+                IncludeOrganization = false,
+                IncludePosition = false,
+                IncludeInn = false,
+                IncludeSnils = false,
                 IncludeThumbprint = false,
-                IncludeOrganization = false
+                IncludeIssuer = false,
+                IncludeReason = false,
+                IncludeSigningDateTime = false
             };
             minimal.Normalize();
 
-            StampProfile corporate = new StampProfile
+            StampProfile standard = new StampProfile
             {
-                Name = "Corporate",
-                SizeMode = StampSizeMode.Large,
-                IncludeOrganization = true,
-                IncludeSerialNumber = true,
-                IncludeThumbprint = true,
-                IncludeReason = true,
-                IncludeCustomText = true,
-                CustomText = "Approved document"
+                Name = "ГОСТ стандартный",
+                TemplateName = StampTemplateName.GostStandard,
+                SizeMode = StampSizeMode.Standard,
+                IncludeReason = false,
+                IncludeThumbprint = false,
+                IncludeSigningDateTime = false
             };
-            corporate.Normalize();
+            standard.Normalize();
 
-            return new[] { defaultProfile, minimal, corporate };
+            StampProfile detailed = new StampProfile
+            {
+                Name = "ГОСТ подробный",
+                TemplateName = StampTemplateName.GostDetailed,
+                SizeMode = StampSizeMode.Detailed,
+                IncludeOrganization = true,
+                IncludeInn = true,
+                IncludeSnils = true,
+                IncludeThumbprint = true,
+                IncludeIssuer = true,
+                IncludeReason = true,
+                IncludeSigningDateTime = false
+            };
+            detailed.Normalize();
+
+            return new[] { minimal, standard, detailed };
         }
 
         public ApplicationSettings LoadSettings()
@@ -110,14 +126,22 @@ namespace PdfSignerWindows.Services
 
         public StampProfile LoadProfile(string path)
         {
-            StampProfile profile = ReadJson<StampProfile>(path);
-            if (profile == null)
+            try
             {
-                profile = new StampProfile();
-            }
+                StampProfile profile = ReadJson<StampProfile>(path);
+                if (profile == null)
+                {
+                    profile = new StampProfile();
+                }
 
-            profile.Normalize();
-            return profile;
+                profile.Normalize();
+                return profile;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Failed to load stamp profile", ex);
+                return new StampProfile();
+            }
         }
 
         public void SaveProfile(string path, StampProfile profile)

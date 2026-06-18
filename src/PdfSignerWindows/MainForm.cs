@@ -432,6 +432,11 @@ namespace PdfSignerWindows
                 return;
             }
 
+            if (!ConfirmStampReadable(certificate))
+            {
+                return;
+            }
+
             string[] files = _files.ToArray();
             string outputFolder = _outputFolder.Text;
             string reason = _reason.Text;
@@ -477,6 +482,28 @@ namespace PdfSignerWindows
             {
                 _signButton.Enabled = true;
             }
+        }
+
+        private bool ConfirmStampReadable(CertificateInfo certificate)
+        {
+            string sampleText = StampTextBuilder.Build(_stampProfile, certificate, _reason.Text, DateTime.Now);
+            StampValidationResult validation = StampLayoutValidator.Validate(_stampProfile, sampleText);
+            if (!validation.IsValid)
+            {
+                MessageBox.Show(this, string.Join(Environment.NewLine, validation.Errors.ToArray()), _text.StampValidationTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+
+            if (validation.HasWarnings)
+            {
+                string message = string.Join(Environment.NewLine, validation.Warnings.ToArray())
+                    + Environment.NewLine
+                    + Environment.NewLine
+                    + _text.ContinueSigningPrompt;
+                return MessageBox.Show(this, message, _text.StampValidationTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+            }
+
+            return true;
         }
 
         private void SaveCurrentSettings()

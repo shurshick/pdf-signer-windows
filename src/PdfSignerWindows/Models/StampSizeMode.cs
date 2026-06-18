@@ -5,6 +5,9 @@ namespace PdfSignerWindows.Models
         Small,
         Medium,
         Large,
-        Custom
+        Custom,
+        Minimal,
+        Standard,
+        Detailed
     }
 }

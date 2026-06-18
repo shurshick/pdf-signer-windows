@@ -111,6 +111,8 @@ namespace PdfSignerWindows.Services
 
             profile.Normalize();
             string stampText = StampTextBuilder.Build(profile, certificate, reason, signDate);
+            StampValidationResult validation = StampLayoutValidator.Validate(profile, stampText);
+            stampText = validation.WrappedText;
             BaseFont baseFont = CreateStampFont();
             BaseColor stampBlue = new BaseColor(0, 74, 173);
 
@@ -137,14 +139,14 @@ namespace PdfSignerWindows.Services
                 canvas.Stroke();
 
                 ColumnText column = new ColumnText(canvas);
-                Font font = new Font(baseFont, 7.2f, Font.NORMAL, stampBlue);
+                Font font = new Font(baseFont, validation.FontSize, Font.NORMAL, stampBlue);
                 column.SetSimpleColumn(
                     new Phrase(stampText, font),
                     stamp.Left + 6f,
                     stamp.Bottom + 5f,
                     stamp.Right - 6f,
                     stamp.Top - 5f,
-                    8.8f,
+                    Math.Max(validation.FontSize + 1.4f, validation.FontSize * 1.22f),
                     Element.ALIGN_LEFT);
                 column.Go();
                 canvas.RestoreState();
