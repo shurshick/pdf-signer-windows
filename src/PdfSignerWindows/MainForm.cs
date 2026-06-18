@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using PdfSignerWindows.Models;
@@ -39,17 +40,22 @@ namespace PdfSignerWindows
         private void InitializeComponent()
         {
             Text = _text.AppTitle;
-            MinimumSize = new Size(820, 560);
+            MinimumSize = new Size(820, 660);
             StartPosition = FormStartPosition.CenterScreen;
+            Icon icon = LoadAppIcon();
+            if (icon != null)
+            {
+                Icon = icon;
+            }
 
             TableLayoutPanel root = new TableLayoutPanel();
             root.Dock = DockStyle.Fill;
             root.ColumnCount = 1;
             root.RowCount = 6;
             root.Padding = new Padding(12);
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 28));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 72));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 156));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
@@ -139,6 +145,7 @@ namespace PdfSignerWindows
             _certificateGrid.MultiSelect = false;
             _certificateGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _certificateGrid.DataSource = _certificateRows;
+            _certificateGrid.RowTemplate.Height = 26;
             _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "CN", DataPropertyName = "Name", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
             _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Store", DataPropertyName = "Store", Width = 110 });
             _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Valid to", DataPropertyName = "ValidTo", Width = 120 });
@@ -289,6 +296,23 @@ namespace PdfSignerWindows
             }
 
             _status.Text = _cadesSigner.IsAvailable() ? _text.Ready : _text.CryptoProUnavailable;
+        }
+
+        private static Icon LoadAppIcon()
+        {
+            try
+            {
+                Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("PdfSignerWindows.Assets.app-icon.ico");
+                if (stream != null)
+                {
+                    return new Icon(stream);
+                }
+            }
+            catch
+            {
+            }
+
+            return null;
         }
 
         private void ShowAbout()

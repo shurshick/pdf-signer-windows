@@ -103,11 +103,10 @@ namespace PdfSignerWindows.Services
                 PdfContentByte canvas = stamper.GetOverContent(pageNumber);
 
                 canvas.SaveState();
-                canvas.SetColorFill(BaseColor.WHITE);
                 canvas.SetColorStroke(stampBlue);
                 canvas.SetLineWidth(1.2f);
                 canvas.RoundRectangle(stamp.Left, stamp.Bottom, stamp.Width, stamp.Height, 4f);
-                canvas.FillStroke();
+                canvas.Stroke();
 
                 ColumnText column = new ColumnText(canvas);
                 Font font = new Font(baseFont, 7.2f, Font.NORMAL, stampBlue);
