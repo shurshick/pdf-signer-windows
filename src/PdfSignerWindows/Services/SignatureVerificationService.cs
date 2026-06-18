@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -107,37 +108,52 @@ namespace PdfSignerWindows.Services
                     }
 
                     string signatureName = signatures[signatures.Count - 1];
-                    PdfPKCS7 pkcs7 = fields.VerifySignature(signatureName);
                     report.SignatureExists = true;
-                    report.SignatureContainerValid = pkcs7.Verify();
-                    report.SigningDate = pkcs7.SignDate;
-                    report.HasTimestamp = pkcs7.TimeStampToken != null;
-                    report.Certificate.SignatureAlgorithm = pkcs7.GetHashAlgorithm() + " / " + pkcs7.GetEncryptionAlgorithm();
-                    FillFromBouncyCertificate(report.Certificate, pkcs7.SigningCertificate);
 
-                    if (!fields.SignatureCoversWholeDocument(signatureName))
+                    try
                     {
-                        report.Warnings.Add("The signature does not cover the whole PDF document.");
-                    }
+                        PdfPKCS7 pkcs7 = fields.VerifySignature(signatureName);
+                        report.SignatureContainerValid = pkcs7.Verify();
+                        report.SigningDate = pkcs7.SignDate;
+                        report.HasTimestamp = pkcs7.TimeStampToken != null;
+                        report.Certificate.SignatureAlgorithm = pkcs7.GetHashAlgorithm() + " / " + pkcs7.GetEncryptionAlgorithm();
+                        FillFromBouncyCertificate(report.Certificate, pkcs7.SigningCertificate);
 
-                    bool chainOk = ValidateCertificateChain(report, pkcs7.SigningCertificate);
-                    report.CertificateChainStatus = chainOk ? "OK" : "WARNING";
+                        if (!fields.SignatureCoversWholeDocument(signatureName))
+                        {
+                            report.Warnings.Add("The signature does not cover the whole PDF document.");
+                        }
 
-                    if (!report.SignatureContainerValid)
-                    {
-                        report.Status = VerificationStatus.INVALID;
-                        report.StatusDescription = "The signature container is damaged or the signed data does not match the PDF.";
-                        report.Errors.Add(report.StatusDescription);
+                        bool chainOk = ValidateCertificateChain(report, pkcs7.SigningCertificate);
+                        report.CertificateChainStatus = chainOk ? "OK" : "WARNING";
+
+                        if (!report.SignatureContainerValid)
+                        {
+                            report.Status = VerificationStatus.INVALID;
+                            report.StatusDescription = "The signature container is damaged or the signed data does not match the PDF.";
+                            report.Errors.Add(report.StatusDescription);
+                        }
+                        else if (report.Warnings.Count > 0 || !chainOk)
+                        {
+                            report.Status = VerificationStatus.WARNING;
+                            report.StatusDescription = "The signature is readable, but verification returned warnings.";
+                        }
+                        else
+                        {
+                            report.Status = VerificationStatus.VALID;
+                            report.StatusDescription = "The PDF signature is valid.";
+                        }
                     }
-                    else if (report.Warnings.Count > 0 || !chainOk)
+                    catch (Exception ex)
                     {
-                        report.Status = VerificationStatus.WARNING;
-                        report.StatusDescription = "The signature is readable, but verification returned warnings.";
-                    }
-                    else
-                    {
-                        report.Status = VerificationStatus.VALID;
-                        report.StatusDescription = "The PDF signature is valid.";
+                        if (IsUnsupportedGostAlgorithm(ex))
+                        {
+                            VerifyPdfWithCadesCom(path, fields, signatureName, report);
+                        }
+                        else
+                        {
+                            throw;
+                        }
                     }
                 }
             }
@@ -147,6 +163,102 @@ namespace PdfSignerWindows.Services
                 report.Status = VerificationStatus.INVALID;
                 report.StatusDescription = ErrorMessageMapper.ToUserMessage(ex);
                 report.Errors.Add(report.StatusDescription);
+            }
+        }
+
+        private static bool IsUnsupportedGostAlgorithm(Exception ex)
+        {
+            string message = ex == null ? string.Empty : ex.Message ?? string.Empty;
+            return message.IndexOf("not recognised", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.IndexOf("not recognized", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.IndexOf("1.2.643", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static void VerifyPdfWithCadesCom(string path, AcroFields fields, string signatureName, SignatureVerificationReport report)
+        {
+            try
+            {
+                PdfDictionary dictionary = fields.GetSignatureDictionary(signatureName);
+                byte[] signatureBytes = ExtractSignatureBytes(dictionary);
+                byte[] signedContent = ExtractSignedContent(path, dictionary);
+                new CadesComSignatureVerifier().VerifyDetachedContent(signatureBytes, signedContent, report);
+                report.PdfReadable = true;
+
+                if (!fields.SignatureCoversWholeDocument(signatureName))
+                {
+                    report.Warnings.Add("The signature does not cover the whole PDF document.");
+                    if (report.Status == VerificationStatus.VALID)
+                    {
+                        report.Status = VerificationStatus.WARNING;
+                        report.StatusDescription = "The PDF signature is valid, but it does not cover the whole document.";
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                report.Status = VerificationStatus.WARNING;
+                report.SignatureContainerValid = false;
+                report.StatusDescription = "The PDF contains an embedded GOST/CAdES signature, but it could not be verified on this machine.";
+                report.Warnings.Add(ErrorMessageMapper.ToUserMessage(ex));
+            }
+        }
+
+        private static byte[] ExtractSignatureBytes(PdfDictionary dictionary)
+        {
+            PdfString contents = dictionary.GetAsString(PdfName.CONTENTS);
+            if (contents == null)
+            {
+                return new byte[0];
+            }
+
+            byte[] bytes = contents.GetOriginalBytes();
+            int length = bytes.Length;
+            while (length > 0 && bytes[length - 1] == 0)
+            {
+                length--;
+            }
+
+            byte[] trimmed = new byte[length];
+            Buffer.BlockCopy(bytes, 0, trimmed, 0, length);
+            return trimmed;
+        }
+
+        private static byte[] ExtractSignedContent(string path, PdfDictionary dictionary)
+        {
+            PdfArray byteRange = dictionary.GetAsArray(PdfName.BYTERANGE);
+            if (byteRange == null || byteRange.Size < 4)
+            {
+                return new byte[0];
+            }
+
+            long[] ranges = byteRange.AsLongArray();
+            using (FileStream input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (MemoryStream output = new MemoryStream())
+            {
+                for (int i = 0; i + 1 < ranges.Length; i += 2)
+                {
+                    CopyRange(input, output, ranges[i], ranges[i + 1]);
+                }
+
+                return output.ToArray();
+            }
+        }
+
+        private static void CopyRange(FileStream input, Stream output, long offset, long length)
+        {
+            input.Seek(offset, SeekOrigin.Begin);
+            byte[] buffer = new byte[8192];
+            long remaining = length;
+            while (remaining > 0)
+            {
+                int read = input.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                output.Write(buffer, 0, read);
+                remaining -= read;
             }
         }
 
@@ -277,7 +389,7 @@ namespace PdfSignerWindows.Services
                 }
 
                 string base64Signature = Convert.ToBase64String(File.ReadAllBytes(signaturePath));
-                dynamicSignedData.VerifyCades(base64Signature, CadescomCadesBes, hasContent, CapicomEncodeBase64);
+                VerifyCades(dynamicSignedData, base64Signature, CadescomCadesBes, hasContent);
 
                 report.SignatureExists = true;
                 report.SignatureContainerValid = true;
@@ -307,6 +419,49 @@ namespace PdfSignerWindows.Services
             }
         }
 
+        public virtual void VerifyDetachedContent(byte[] signatureBytes, byte[] contentBytes, SignatureVerificationReport report)
+        {
+            if (Type.GetTypeFromProgID("CAdESCOM.CadesSignedData") == null)
+            {
+                report.Status = VerificationStatus.WARNING;
+                report.StatusDescription = "The PDF contains a GOST/CAdES signature. Install CryptoPro CAdESCOM to verify it.";
+                report.Warnings.Add(report.StatusDescription);
+                return;
+            }
+
+            object signedData = null;
+            try
+            {
+                signedData = Activator.CreateInstance(Type.GetTypeFromProgID("CAdESCOM.CadesSignedData"));
+                dynamic dynamicSignedData = signedData;
+                dynamicSignedData.ContentEncoding = CadescomBase64ToBinary;
+                dynamicSignedData.Content = Convert.ToBase64String(contentBytes ?? new byte[0]);
+                VerifyCades(dynamicSignedData, Convert.ToBase64String(signatureBytes ?? new byte[0]), CadescomCadesBes, true);
+
+                report.SignatureExists = true;
+                report.SignatureContainerValid = true;
+                FillFromCadesCom(dynamicSignedData, report);
+                report.Status = VerificationStatus.VALID;
+                report.StatusDescription = "The PDF GOST/CAdES signature is valid.";
+            }
+            catch (COMException ex)
+            {
+                report.Status = VerificationStatus.INVALID;
+                report.StatusDescription = ErrorMessageMapper.ToUserMessage(ex);
+                report.Errors.Add(report.StatusDescription);
+            }
+            catch (Exception ex)
+            {
+                report.Status = VerificationStatus.INVALID;
+                report.StatusDescription = ErrorMessageMapper.ToUserMessage(ex);
+                report.Errors.Add(report.StatusDescription);
+            }
+            finally
+            {
+                ReleaseComObject(signedData);
+            }
+        }
+
         private static void FillFromCadesCom(dynamic signedData, SignatureVerificationReport report)
         {
             try
@@ -314,25 +469,70 @@ namespace PdfSignerWindows.Services
                 dynamic signers = signedData.Signers;
                 if (signers == null || signers.Count == 0)
                 {
+                    report.Warnings.Add("Signature was verified, but signer details are not available.");
                     return;
                 }
 
                 dynamic signer = signers.Item(1);
                 dynamic certificate = signer.Certificate;
-                report.Certificate.Subject = Convert.ToString(certificate.SubjectName);
-                report.Certificate.Issuer = Convert.ToString(certificate.IssuerName);
-                report.Certificate.SerialNumber = Convert.ToString(certificate.SerialNumber);
-                report.Certificate.Thumbprint = Convert.ToString(certificate.Thumbprint);
-                report.Certificate.NotBefore = Convert.ToDateTime(certificate.ValidFromDate);
-                report.Certificate.NotAfter = Convert.ToDateTime(certificate.ValidToDate);
+                report.Certificate.Subject = SafeString(delegate { return Convert.ToString(certificate.SubjectName); });
+                report.Certificate.Issuer = SafeString(delegate { return Convert.ToString(certificate.IssuerName); });
+                report.Certificate.SerialNumber = SafeString(delegate { return Convert.ToString(certificate.SerialNumber); });
+                report.Certificate.Thumbprint = SafeString(delegate { return Convert.ToString(certificate.Thumbprint); });
+                report.Certificate.NotBefore = SafeDate(delegate { return Convert.ToDateTime(certificate.ValidFromDate); });
+                report.Certificate.NotAfter = SafeDate(delegate { return Convert.ToDateTime(certificate.ValidToDate); });
                 report.Certificate.SignatureAlgorithm = "CAdES-BES";
                 report.SigningDate = TryGetDate(signer, "SigningTime");
                 report.HasTimestamp = TryGetDate(signer, "SignatureTimeStampTime").HasValue;
-                report.CertificateChainStatus = "Checked by CAdESCOM";
+                report.CertificateChainStatus = "Verified by CAdESCOM";
             }
             catch
             {
-                report.Warnings.Add("Signature was verified, but certificate details could not be read from CAdESCOM.");
+                if (string.IsNullOrWhiteSpace(report.Certificate.Subject)
+                    && string.IsNullOrWhiteSpace(report.Certificate.Thumbprint))
+                {
+                    report.Warnings.Add("Signature was verified, but certificate details could not be read from CAdESCOM.");
+                }
+            }
+        }
+
+        private static string SafeString(Func<string> read)
+        {
+            try
+            {
+                return read();
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        private static DateTime? SafeDate(Func<DateTime> read)
+        {
+            try
+            {
+                return read();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void VerifyCades(dynamic signedData, string base64Signature, int cadesType, bool detached)
+        {
+            try
+            {
+                signedData.VerifyCades(base64Signature, cadesType, detached, CapicomEncodeBase64);
+            }
+            catch (TargetParameterCountException)
+            {
+                signedData.VerifyCades(base64Signature, cadesType, detached);
+            }
+            catch (MissingMethodException)
+            {
+                signedData.VerifyCades(base64Signature, cadesType, detached);
             }
         }
 

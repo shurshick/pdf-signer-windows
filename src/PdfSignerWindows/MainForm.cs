@@ -69,7 +69,7 @@ namespace PdfSignerWindows
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 72));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 190));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             Controls.Add(root);
 
@@ -250,53 +250,51 @@ namespace PdfSignerWindows
         {
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.ColumnCount = 6;
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-
-            _signButton = new Button();
-            _signButton.Text = _text.Sign;
-            _signButton.Width = 120;
-            _signButton.Height = 32;
-            _signButton.Click += async delegate { await SignSelectedFiles(); };
-            panel.Controls.Add(_signButton, 0, 0);
+            panel.RowCount = 2;
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 8));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            panel.ColumnCount = 5;
+            for (int i = 0; i < 5; i++)
+            {
+                panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
+            }
 
             _progress = new ProgressBar();
             _progress.Dock = DockStyle.Fill;
             _progress.Minimum = 0;
-            panel.Controls.Add(_progress, 1, 0);
+            _progress.Height = 6;
+            panel.Controls.Add(_progress, 0, 0);
+            panel.SetColumnSpan(_progress, 5);
+
+            _signButton = new Button();
+            _signButton.Text = _text.Sign;
+            _signButton.Dock = DockStyle.Fill;
+            _signButton.Click += async delegate { await SignSelectedFiles(); };
+            panel.Controls.Add(_signButton, 0, 1);
 
             _verifyButton = new Button();
             _verifyButton.Text = _text.VerifySignature;
-            _verifyButton.Width = 130;
-            _verifyButton.Height = 32;
+            _verifyButton.Dock = DockStyle.Fill;
             _verifyButton.Click += delegate { ShowVerification(null); };
-            panel.Controls.Add(_verifyButton, 2, 0);
+            panel.Controls.Add(_verifyButton, 1, 1);
 
             _stampEditorButton = new Button();
             _stampEditorButton.Text = _text.StampEditor;
-            _stampEditorButton.Width = 140;
-            _stampEditorButton.Height = 32;
+            _stampEditorButton.Dock = DockStyle.Fill;
             _stampEditorButton.Click += delegate { ShowStampEditor(); };
-            panel.Controls.Add(_stampEditorButton, 3, 0);
+            panel.Controls.Add(_stampEditorButton, 2, 1);
 
             _aboutButton = new Button();
             _aboutButton.Text = _text.About;
-            _aboutButton.Width = 120;
-            _aboutButton.Height = 32;
+            _aboutButton.Dock = DockStyle.Fill;
             _aboutButton.Click += delegate { ShowAbout(); };
-            panel.Controls.Add(_aboutButton, 4, 0);
+            panel.Controls.Add(_aboutButton, 3, 1);
 
             _diagnosticsButton = new Button();
             _diagnosticsButton.Text = _text.Diagnostics;
-            _diagnosticsButton.Width = 130;
-            _diagnosticsButton.Height = 32;
+            _diagnosticsButton.Dock = DockStyle.Fill;
             _diagnosticsButton.Click += delegate { ShowDiagnostics(); };
-            panel.Controls.Add(_diagnosticsButton, 5, 0);
+            panel.Controls.Add(_diagnosticsButton, 4, 1);
 
             return panel;
         }

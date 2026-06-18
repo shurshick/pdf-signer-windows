@@ -66,39 +66,66 @@ namespace PdfSignerWindows
             filesGroup.Controls.Add(_fileList);
             root.Controls.Add(filesGroup, 0, 0);
 
-            FlowLayoutPanel buttons = new FlowLayoutPanel();
+            TableLayoutPanel buttons = new TableLayoutPanel();
             buttons.Dock = DockStyle.Fill;
-            buttons.FlowDirection = FlowDirection.LeftToRight;
+            buttons.ColumnCount = 7;
+            for (int i = 0; i < 7; i++)
+            {
+                buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 7f));
+            }
 
             Button add = new Button();
             add.Text = _text.AddFiles;
-            add.Width = 120;
+            add.Dock = DockStyle.Fill;
             add.Click += delegate { SelectFiles(); };
-            buttons.Controls.Add(add);
+            buttons.Controls.Add(add, 0, 0);
+
+            Button remove = new Button();
+            remove.Text = _text.RemoveFile;
+            remove.Dock = DockStyle.Fill;
+            remove.Click += delegate
+            {
+                string selected = _fileList.SelectedItem as string;
+                if (selected != null)
+                {
+                    _files.Remove(selected);
+                }
+            };
+            buttons.Controls.Add(remove, 1, 0);
+
+            Button clear = new Button();
+            clear.Text = _text.ClearFiles;
+            clear.Dock = DockStyle.Fill;
+            clear.Click += delegate
+            {
+                _files.Clear();
+                _report.Clear();
+            };
+            buttons.Controls.Add(clear, 2, 0);
 
             _verifyButton = new Button();
             _verifyButton.Text = _text.RunVerification;
-            _verifyButton.Width = 130;
+            _verifyButton.Dock = DockStyle.Fill;
             _verifyButton.Click += async delegate { await VerifyFiles(); };
-            buttons.Controls.Add(_verifyButton);
+            buttons.Controls.Add(_verifyButton, 3, 0);
 
             Button copy = new Button();
             copy.Text = _text.CopyReport;
-            copy.Width = 120;
+            copy.Dock = DockStyle.Fill;
             copy.Click += delegate { if (!string.IsNullOrWhiteSpace(_report.Text)) Clipboard.SetText(_report.Text); };
-            buttons.Controls.Add(copy);
+            buttons.Controls.Add(copy, 4, 0);
 
             Button saveTxt = new Button();
             saveTxt.Text = _text.ExportTxt;
-            saveTxt.Width = 100;
+            saveTxt.Dock = DockStyle.Fill;
             saveTxt.Click += delegate { SaveReport("txt"); };
-            buttons.Controls.Add(saveTxt);
+            buttons.Controls.Add(saveTxt, 5, 0);
 
             Button saveHtml = new Button();
             saveHtml.Text = _text.ExportHtml;
-            saveHtml.Width = 100;
+            saveHtml.Dock = DockStyle.Fill;
             saveHtml.Click += delegate { SaveReport("html"); };
-            buttons.Controls.Add(saveHtml);
+            buttons.Controls.Add(saveHtml, 6, 0);
 
             root.Controls.Add(buttons, 0, 1);
 
