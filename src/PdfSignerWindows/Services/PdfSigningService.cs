@@ -3,6 +3,7 @@ using System.IO;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
 using iTextSharp.text.pdf.security;
+using PdfSignerWindows.Models;
 using AppCertificateInfo = PdfSignerWindows.Models.CertificateInfo;
 
 namespace PdfSignerWindows.Services
@@ -17,6 +18,11 @@ namespace PdfSignerWindows.Services
         }
 
         public string SignPdf(string inputPath, string outputDirectory, AppCertificateInfo certificate, string reason, bool createDetachedSignature, bool saveNextToSource)
+        {
+            return SignPdf(inputPath, outputDirectory, certificate, reason, createDetachedSignature, saveNextToSource, new StampProfile());
+        }
+
+        public string SignPdf(string inputPath, string outputDirectory, AppCertificateInfo certificate, string reason, bool createDetachedSignature, bool saveNextToSource, StampProfile stampProfile)
         {
             if (string.IsNullOrWhiteSpace(inputPath))
             {
@@ -40,26 +46,26 @@ namespace PdfSignerWindows.Services
 
             if (createDetachedSignature)
             {
-                StampPdfOnly(inputPath, outputPath, certificate, reason);
+                StampPdfOnly(inputPath, outputPath, certificate, reason, stampProfile);
                 byte[] detachedSignature = CreateDetachedSignature(outputPath, certificate);
                 WriteDetachedSignatureFile(outputPath, effectiveOutputDirectory, detachedSignature);
             }
             else
             {
-                StampAndEmbedSignature(inputPath, outputPath, certificate, reason);
+                StampAndEmbedSignature(inputPath, outputPath, certificate, reason, stampProfile);
             }
 
             return outputPath;
         }
 
-        private void StampAndEmbedSignature(string inputPath, string outputPath, AppCertificateInfo certificate, string reason)
+        private void StampAndEmbedSignature(string inputPath, string outputPath, AppCertificateInfo certificate, string reason, StampProfile stampProfile)
         {
             using (PdfReader reader = new PdfReader(inputPath))
             using (FileStream output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 PdfStamper stamper = PdfStamper.CreateSignature(reader, output, '\0', null, true);
                 DateTime signDate = DateTime.Now;
-                DrawStampOnAllPages(stamper, reader, certificate, reason, signDate);
+                DrawStamp(stamper, reader, certificate, reason, signDate, stampProfile);
 
                 PdfSignatureAppearance appearance = stamper.SignatureAppearance;
                 appearance.Reason = reason;
@@ -71,14 +77,14 @@ namespace PdfSignerWindows.Services
             }
         }
 
-        private static void StampPdfOnly(string inputPath, string outputPath, AppCertificateInfo certificate, string reason)
+        private static void StampPdfOnly(string inputPath, string outputPath, AppCertificateInfo certificate, string reason, StampProfile stampProfile)
         {
             using (PdfReader reader = new PdfReader(inputPath))
             using (FileStream output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             using (PdfStamper stamper = new PdfStamper(reader, output))
             {
                 DateTime signDate = DateTime.Now;
-                DrawStampOnAllPages(stamper, reader, certificate, reason, signDate);
+                DrawStamp(stamper, reader, certificate, reason, signDate, stampProfile);
             }
         }
 
@@ -96,19 +102,35 @@ namespace PdfSignerWindows.Services
             File.WriteAllBytes(signaturePath, signature);
         }
 
-        private static void DrawStampOnAllPages(PdfStamper stamper, PdfReader reader, AppCertificateInfo certificate, string reason, DateTime signDate)
+        private static void DrawStamp(PdfStamper stamper, PdfReader reader, AppCertificateInfo certificate, string reason, DateTime signDate, StampProfile profile)
         {
-            string stampText = BuildStampText(certificate, reason, signDate);
+            if (profile == null)
+            {
+                profile = new StampProfile();
+            }
+
+            profile.Normalize();
+            string stampText = StampTextBuilder.Build(profile, certificate, reason, signDate);
             BaseFont baseFont = CreateStampFont();
             BaseColor stampBlue = new BaseColor(0, 74, 173);
 
             for (int pageNumber = 1; pageNumber <= reader.NumberOfPages; pageNumber++)
             {
+                if (!ShouldStampPage(pageNumber, reader.NumberOfPages, profile))
+                {
+                    continue;
+                }
+
                 Rectangle page = reader.GetPageSizeWithRotation(pageNumber);
-                Rectangle stamp = BuildStampRectangle(page);
+                Rectangle stamp = BuildStampRectangle(page, profile);
                 PdfContentByte canvas = stamper.GetOverContent(pageNumber);
+                PdfGState state = new PdfGState();
+                float opacity = Math.Max(0f, Math.Min(1f, profile.OpacityPercent / 100f));
+                state.StrokeOpacity = opacity;
+                state.FillOpacity = opacity;
 
                 canvas.SaveState();
+                canvas.SetGState(state);
                 canvas.SetColorStroke(stampBlue);
                 canvas.SetLineWidth(1.2f);
                 canvas.RoundRectangle(stamp.Left, stamp.Bottom, stamp.Width, stamp.Height, 4f);
@@ -129,14 +151,24 @@ namespace PdfSignerWindows.Services
             }
         }
 
-        private static string BuildStampText(AppCertificateInfo certificate, string reason, DateTime signDate)
+        private static bool ShouldStampPage(int pageNumber, int pageCount, StampProfile profile)
         {
-            string name = certificate.DisplayName;
-            string date = signDate.ToString("yyyy-MM-dd HH:mm:ss");
-            return "Digitally signed by: " + name + Environment.NewLine
-                + "Date: " + date + Environment.NewLine
-                + "Reason: " + reason + Environment.NewLine
-                + "Cert SHA-1: " + FormatHash(certificate.Thumbprint);
+            if (profile.PageMode == StampPageMode.All)
+            {
+                return true;
+            }
+
+            if (profile.PageMode == StampPageMode.First)
+            {
+                return pageNumber == 1;
+            }
+
+            if (profile.PageMode == StampPageMode.Last)
+            {
+                return pageNumber == pageCount;
+            }
+
+            return pageNumber == Math.Max(1, Math.Min(pageCount, profile.SpecificPage));
         }
 
         private static BaseFont CreateStampFont()
@@ -150,14 +182,40 @@ namespace PdfSignerWindows.Services
             return BaseFont.CreateFont(BaseFont.HELVETICA, BaseFont.CP1252, BaseFont.NOT_EMBEDDED);
         }
 
-        private static Rectangle BuildStampRectangle(Rectangle page)
+        private static Rectangle BuildStampRectangle(Rectangle page, StampProfile profile)
         {
-            const float width = 220f;
-            const float height = 94f;
-            const float margin = 36f;
+            float width = profile.Width;
+            float height = profile.Height;
+            float margin = profile.Margin;
+            float left;
+            float bottom;
 
-            float left = Math.Max(margin, page.Right - margin - width);
-            float bottom = margin;
+            switch (profile.PositionMode)
+            {
+                case StampPositionMode.TopLeft:
+                    left = page.Left + margin;
+                    bottom = page.Top - margin - height;
+                    break;
+                case StampPositionMode.TopRight:
+                    left = page.Right - margin - width;
+                    bottom = page.Top - margin - height;
+                    break;
+                case StampPositionMode.BottomLeft:
+                    left = page.Left + margin;
+                    bottom = page.Bottom + margin;
+                    break;
+                case StampPositionMode.Custom:
+                    left = page.Left + profile.X;
+                    bottom = page.Bottom + profile.Y;
+                    break;
+                default:
+                    left = page.Right - margin - width;
+                    bottom = page.Bottom + margin;
+                    break;
+            }
+
+            left = Math.Max(page.Left + 2f, Math.Min(left, page.Right - width - 2f));
+            bottom = Math.Max(page.Bottom + 2f, Math.Min(bottom, page.Top - height - 2f));
             return new Rectangle(left, bottom, left + width, bottom + height);
         }
 
@@ -200,22 +258,6 @@ namespace PdfSignerWindows.Services
             }
 
             return candidate;
-        }
-
-        private static string FormatHash(string hash)
-        {
-            if (string.IsNullOrWhiteSpace(hash))
-            {
-                return string.Empty;
-            }
-
-            string normalized = hash.Replace(" ", string.Empty).ToUpperInvariant();
-            if (normalized.Length <= 16)
-            {
-                return normalized;
-            }
-
-            return normalized.Substring(0, 16) + "..." + normalized.Substring(normalized.Length - 8);
         }
 
         private sealed class CadesExternalSignatureContainer : IExternalSignatureContainer

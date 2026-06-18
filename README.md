@@ -20,6 +20,13 @@ MVP поддерживает:
 - сохранение результата в указанную папку или рядом с исходным PDF;
 - окно "О приложении" с версией, копирайтом, ссылкой на проект и проверкой обновлений;
 - окно диагностики CryptoPro/CAdESCOM с отчетом, копированием, сохранением и доступом к логам;
+- проверка подписи PDF, `.sig` и `.p7s`;
+- экспорт отчета проверки в TXT и HTML;
+- опциональная проверка подписи после создания;
+- drag & drop для PDF, SIG и P7S;
+- редактор видимого штампа с preview;
+- профили штампа в JSON и встроенные профили Default, Minimal, Corporate;
+- сохранение настроек штампа и проверки между запусками;
 - понятные сообщения для типовых ошибок CryptoPro, сертификатов, PDF и файловой системы;
 - безопасное логирование в `%LOCALAPPDATA%\PDF Signer Windows\logs\app.log`;
 - иконку приложения и установщика;
@@ -57,6 +64,13 @@ MVP:
 - save outputs either to the selected output folder or next to each source PDF;
 - About dialog with version, copyright, project link, and update check;
 - CryptoPro/CAdESCOM diagnostics window with report, copy, save, and logs access;
+- signature verification for PDF, `.sig`, and `.p7s`;
+- TXT and HTML verification report export;
+- optional verification after signing;
+- drag & drop for PDF, SIG, and P7S;
+- visible stamp editor with preview;
+- JSON stamp profiles and built-in Default, Minimal, and Corporate profiles;
+- persistent stamp and verification settings;
 - friendly messages for common CryptoPro, certificate, PDF, and file-system errors;
 - sanitized logging to `%LOCALAPPDATA%\PDF Signer Windows\logs\app.log`;
 - application and installer icon;
@@ -76,6 +90,13 @@ Windows 7 support rules out many modern desktop stacks. Go 1.20 is the final Go 
 - NSIS for a Windows 7-compatible installer.
 
 See [docs/technical-decisions.md](docs/technical-decisions.md) for the compatibility notes and follow-up work.
+
+## Documentation
+
+- [Signature verification](docs/SIGNATURE_VERIFICATION.md)
+- [Stamp editor](docs/STAMP_EDITOR.md)
+- [Stamp profiles](docs/STAMP_PROFILES.md)
+- [CryptoPro diagnostics](docs/CRYPTOPRO_DIAGNOSTICS.md)
 
 ## Runtime Requirements
 

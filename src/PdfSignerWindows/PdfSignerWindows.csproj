@@ -14,14 +14,15 @@
     <AssemblyDescription>Desktop PDF signing and visible stamp tool for Windows with CryptoPro CSP</AssemblyDescription>
     <Company>shurshick</Company>
     <Authors>shurshick</Authors>
-    <Version>0.5.0</Version>
-    <FileVersion>0.5.0.0</FileVersion>
+    <Version>0.7.0</Version>
+    <FileVersion>0.7.0.0</FileVersion>
     <Copyright>Copyright (c) 2026 shurshick</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="iTextSharp" Version="5.5.13.4" />
     <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Runtime.Serialization" />
     <EmbeddedResource Include="Assets\app-icon.ico" />
   </ItemGroup>
 </Project>

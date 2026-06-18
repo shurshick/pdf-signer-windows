@@ -52,5 +52,38 @@ namespace PdfSignerWindows.Services
         public string SelectPdfFilter { get { return _ru ? "PDF-файлы (*.pdf)|*.pdf|Все файлы (*.*)|*.*" : "PDF files (*.pdf)|*.pdf|All files (*.*)|*.*"; } }
         public string SelectOutputFolder { get { return _ru ? "Выберите папку для подписанных PDF" : "Select output folder for signed PDFs"; } }
         public string TextFileFilter { get { return _ru ? "Текстовые файлы (*.txt)|*.txt|Все файлы (*.*)|*.*" : "Text files (*.txt)|*.txt|All files (*.*)|*.*"; } }
+        public string VerifySignature { get { return _ru ? "Проверка подписи" : "Verify signature"; } }
+        public string VerificationTitle { get { return _ru ? "Проверка подписи" : "Signature verification"; } }
+        public string RunVerification { get { return _ru ? "Проверить" : "Verify"; } }
+        public string ExportTxt { get { return _ru ? "TXT" : "TXT"; } }
+        public string ExportHtml { get { return _ru ? "HTML" : "HTML"; } }
+        public string VerificationFileFilter { get { return _ru ? "PDF/SIG/P7S (*.pdf;*.sig;*.p7s)|*.pdf;*.sig;*.p7s|Все файлы (*.*)|*.*" : "PDF/SIG/P7S (*.pdf;*.sig;*.p7s)|*.pdf;*.sig;*.p7s|All files (*.*)|*.*"; } }
+        public string HtmlFileFilter { get { return _ru ? "HTML-файлы (*.html)|*.html|Все файлы (*.*)|*.*" : "HTML files (*.html)|*.html|All files (*.*)|*.*"; } }
+        public string NoVerificationFiles { get { return _ru ? "Добавьте PDF, SIG или P7S для проверки." : "Add PDF, SIG or P7S files to verify."; } }
+        public string VerifyAfterSigning { get { return _ru ? "Проверять подпись после создания" : "Verify signature after signing"; } }
+        public string StampEditor { get { return _ru ? "Редактор штампа" : "Stamp editor"; } }
+        public string StampEditorTitle { get { return _ru ? "Редактор штампа" : "Stamp editor"; } }
+        public string Preview { get { return _ru ? "Предварительный просмотр" : "Preview"; } }
+        public string Cancel { get { return _ru ? "Отмена" : "Cancel"; } }
+        public string BuiltInProfile { get { return _ru ? "Профиль" : "Profile"; } }
+        public string LoadProfile { get { return _ru ? "Загрузить профиль" : "Load profile"; } }
+        public string SaveProfile { get { return _ru ? "Сохранить профиль" : "Save profile"; } }
+        public string StampPages { get { return _ru ? "Страницы" : "Pages"; } }
+        public string SpecificPage { get { return _ru ? "Номер страницы" : "Page number"; } }
+        public string StampPosition { get { return _ru ? "Положение" : "Position"; } }
+        public string StampSize { get { return _ru ? "Размер" : "Size"; } }
+        public string Width { get { return _ru ? "Ширина" : "Width"; } }
+        public string Height { get { return _ru ? "Высота" : "Height"; } }
+        public string Opacity { get { return _ru ? "Прозрачность" : "Opacity"; } }
+        public string IncludeOwner { get { return _ru ? "ФИО владельца" : "Owner name"; } }
+        public string IncludeOrganization { get { return _ru ? "Организация" : "Organization"; } }
+        public string IncludeDate { get { return _ru ? "Дата подписи" : "Signing date"; } }
+        public string IncludeTime { get { return _ru ? "Время подписи" : "Signing time"; } }
+        public string IncludeSerial { get { return _ru ? "Серийный номер" : "Serial number"; } }
+        public string IncludeThumbprint { get { return _ru ? "Отпечаток сертификата" : "Certificate thumbprint"; } }
+        public string IncludeReason { get { return _ru ? "Причина подписи" : "Signing reason"; } }
+        public string IncludeCustomText { get { return _ru ? "Пользовательский текст" : "Custom text"; } }
+        public string CustomText { get { return _ru ? "Текст" : "Text"; } }
+        public string JsonFileFilter { get { return _ru ? "JSON-файлы (*.json)|*.json|Все файлы (*.*)|*.*" : "JSON files (*.json)|*.json|All files (*.*)|*.*"; } }
     }
 }

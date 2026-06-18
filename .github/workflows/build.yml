@@ -2,7 +2,7 @@ name: Build Windows
 
 on:
   push:
-    branches: [ main, feature/v0.5.0-diagnostics ]
+    branches: [ main, feature/v0.5.0-diagnostics, feature/v0.7.0-verification-stamp-editor ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -81,7 +81,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ contains(github.ref_name, 'diagnostics') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             artifacts\pdf-signer-windows-${{ env.VERSION }}-portable.zip
             artifacts\pdf-signer-windows-${{ env.VERSION }}-setup.exe

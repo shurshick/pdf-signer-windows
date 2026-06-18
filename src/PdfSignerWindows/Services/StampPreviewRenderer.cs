@@ -1,0 +1,101 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using PdfSignerWindows.Models;
+
+namespace PdfSignerWindows.Services
+{
+    public static class StampPreviewRenderer
+    {
+        public static void Draw(Graphics graphics, Rectangle bounds, StampProfile profile, string stampText)
+        {
+            if (graphics == null)
+            {
+                return;
+            }
+
+            if (profile == null)
+            {
+                profile = new StampProfile();
+            }
+
+            profile.Normalize();
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.Clear(Color.White);
+
+            Rectangle page = new Rectangle(bounds.Left + 16, bounds.Top + 16, Math.Max(160, bounds.Width - 32), Math.Max(210, bounds.Height - 32));
+            using (Brush pageBrush = new SolidBrush(Color.FromArgb(250, 250, 250)))
+            using (Pen pagePen = new Pen(Color.FromArgb(180, 190, 200)))
+            {
+                graphics.FillRectangle(pageBrush, page);
+                graphics.DrawRectangle(pagePen, page);
+            }
+
+            RectangleF stamp = CalculatePreviewRectangle(page, profile);
+            Color blue = Color.FromArgb(0, 74, 173);
+            int alpha = Math.Max(0, Math.Min(255, (int)(255f * profile.OpacityPercent / 100f)));
+            using (Pen pen = new Pen(Color.FromArgb(alpha, blue), 2f))
+            using (Brush brush = new SolidBrush(Color.FromArgb(alpha, blue)))
+            using (Font font = new Font("Segoe UI", CalculateFontSize(profile), FontStyle.Regular))
+            using (StringFormat format = new StringFormat())
+            {
+                format.Trimming = StringTrimming.EllipsisWord;
+                format.FormatFlags = StringFormatFlags.LineLimit;
+                graphics.DrawRectangle(pen, stamp.X, stamp.Y, stamp.Width, stamp.Height);
+                RectangleF textRect = new RectangleF(stamp.X + 7, stamp.Y + 7, Math.Max(1, stamp.Width - 14), Math.Max(1, stamp.Height - 14));
+                graphics.DrawString(stampText ?? string.Empty, font, brush, textRect, format);
+            }
+        }
+
+        private static RectangleF CalculatePreviewRectangle(Rectangle page, StampProfile profile)
+        {
+            float scale = Math.Min(page.Width / 595f, page.Height / 842f);
+            float width = profile.Width * scale;
+            float height = profile.Height * scale;
+            float margin = profile.Margin * scale;
+            float x;
+            float y;
+
+            switch (profile.PositionMode)
+            {
+                case StampPositionMode.TopLeft:
+                    x = page.Left + margin;
+                    y = page.Top + margin;
+                    break;
+                case StampPositionMode.TopRight:
+                    x = page.Right - margin - width;
+                    y = page.Top + margin;
+                    break;
+                case StampPositionMode.BottomLeft:
+                    x = page.Left + margin;
+                    y = page.Bottom - margin - height;
+                    break;
+                case StampPositionMode.Custom:
+                    x = page.Left + profile.X * scale;
+                    y = page.Bottom - profile.Y * scale - height;
+                    break;
+                default:
+                    x = page.Right - margin - width;
+                    y = page.Bottom - margin - height;
+                    break;
+            }
+
+            return new RectangleF(x, y, width, height);
+        }
+
+        private static float CalculateFontSize(StampProfile profile)
+        {
+            if (profile.SizeMode == StampSizeMode.Small)
+            {
+                return 6.5f;
+            }
+
+            if (profile.SizeMode == StampSizeMode.Large)
+            {
+                return 8.5f;
+            }
+
+            return 7.5f;
+        }
+    }
+}

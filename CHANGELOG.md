@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.7.0-verification-stamp-editor
+
+- Added signature verification mode for PDF, `.sig`, and `.p7s`.
+- Added verification reports with TXT/HTML export and clipboard copy.
+- Added optional post-signing verification.
+- Added drag & drop handling for PDF, SIG, and P7S files.
+- Added stamp editor with page, position, size, opacity, and content settings.
+- Added live stamp preview and JSON stamp profiles.
+- Added persistent stamp and verification settings.
+- Expanded automated tests from 9 to 27 scenarios.
+
 ## v0.5.0-diagnostics
 
 - Added CryptoPro/CAdESCOM diagnostics with `OK`, `WARNING`, and `ERROR` results.

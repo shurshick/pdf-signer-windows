@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using iTextSharp.text;
+using iTextSharp.text.pdf;
 using PdfSignerWindows.Models;
 using PdfSignerWindows.Services;
 
@@ -22,6 +24,24 @@ namespace PdfSignerWindows.Tests
             Run("errors: IOException maps to user message", IOExceptionMaps);
             Run("logs: app.log is created", LogFileCreated);
             Run("logs: secrets are redacted", LogsRedactSecrets);
+            Run("verification: valid detached signature", ValidDetachedSignature);
+            Run("verification: damaged detached signature", DamagedDetachedSignature);
+            Run("verification: missing embedded PDF signature", MissingPdfSignature);
+            Run("verification: unsupported file", UnsupportedVerificationFile);
+            Run("verification: invalid certificate details", InvalidCertificateDetails);
+            Run("verification: missing file", MissingVerificationFile);
+            Run("verification: corrupted PDF", CorruptedPdf);
+            Run("stamp: save profile", SaveStampProfile);
+            Run("stamp: load profile", LoadStampProfile);
+            Run("stamp: generate stamp text", GenerateStampText);
+            Run("stamp: wrap lines", WrapStampText);
+            Run("stamp: save settings", SaveSettings);
+            Run("stamp: built-in profiles", BuiltInProfiles);
+            Run("stamp: normalize custom size", NormalizeCustomSize);
+            Run("reports: TXT contains status", TxtReportContainsStatus);
+            Run("reports: HTML contains escaped text", HtmlReportEscapesText);
+            Run("post-signing verification: success", PostSigningVerificationSuccess);
+            Run("post-signing verification: failure", PostSigningVerificationFailure);
 
             if (_failures > 0)
             {
@@ -116,6 +136,158 @@ namespace PdfSignerWindows.Tests
             AssertContains(text, "<redacted>");
         }
 
+        private static void ValidDetachedSignature()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "pdf-signer-windows-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string sig = Path.Combine(directory, "signed.sig");
+            string pdf = Path.Combine(directory, "signed.pdf");
+            File.Copy(CreateUnsignedPdf(), pdf);
+            File.WriteAllBytes(sig, new byte[] { 1, 2, 3 });
+            SignatureVerificationService service = new SignatureVerificationService(new MockCadesVerifier(VerificationStatus.VALID));
+            SignatureVerificationReport report = service.Verify(sig);
+            Assert(report.Status == VerificationStatus.VALID, "Expected VALID signature.");
+            Assert(report.SignatureExists, "Signature should exist.");
+        }
+
+        private static void DamagedDetachedSignature()
+        {
+            string sig = TempFile(".sig");
+            File.WriteAllBytes(sig, new byte[] { 9, 9, 9 });
+            SignatureVerificationService service = new SignatureVerificationService(new MockCadesVerifier(VerificationStatus.INVALID));
+            SignatureVerificationReport report = service.Verify(sig);
+            Assert(report.Status == VerificationStatus.INVALID, "Expected INVALID signature.");
+            Assert(report.Errors.Count > 0, "Expected verification error.");
+        }
+
+        private static void MissingPdfSignature()
+        {
+            string pdf = CreateUnsignedPdf();
+            SignatureVerificationReport report = new SignatureVerificationService().Verify(pdf);
+            Assert(report.Status == VerificationStatus.WARNING, "Unsigned PDF should be WARNING.");
+            Assert(!report.SignatureExists, "Unsigned PDF should not report a signature.");
+        }
+
+        private static void UnsupportedVerificationFile()
+        {
+            string path = TempFile(".txt");
+            File.WriteAllText(path, "not a signature");
+            SignatureVerificationReport report = new SignatureVerificationService().Verify(path);
+            Assert(report.Status == VerificationStatus.INVALID, "Unsupported file should be INVALID.");
+            AssertContains(report.StatusDescription, "supported");
+        }
+
+        private static void InvalidCertificateDetails()
+        {
+            string sig = TempFile(".p7s");
+            File.WriteAllBytes(sig, new byte[] { 1 });
+            SignatureVerificationReport report = new SignatureVerificationService(new MockCadesVerifier(VerificationStatus.WARNING, true)).Verify(sig);
+            Assert(report.Status == VerificationStatus.WARNING, "Invalid certificate details should warn.");
+            Assert(report.Warnings.Count > 0, "Expected certificate warning.");
+        }
+
+        private static void MissingVerificationFile()
+        {
+            SignatureVerificationReport report = new SignatureVerificationService().Verify(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".sig"));
+            Assert(report.Status == VerificationStatus.INVALID, "Missing file should be INVALID.");
+            AssertContains(report.StatusDescription, "not found");
+        }
+
+        private static void CorruptedPdf()
+        {
+            string pdf = TempFile(".pdf");
+            File.WriteAllText(pdf, "broken pdf");
+            SignatureVerificationReport report = new SignatureVerificationService().Verify(pdf);
+            Assert(report.Status == VerificationStatus.INVALID, "Corrupted PDF should be INVALID.");
+            Assert(!report.PdfReadable, "Corrupted PDF should not be readable.");
+        }
+
+        private static void SaveStampProfile()
+        {
+            string path = TempFile(".json");
+            StampProfile profile = new StampProfile { Name = "Test", IncludeCustomText = true, CustomText = "Line" };
+            new StampProfileService().SaveProfile(path, profile);
+            Assert(File.Exists(path), "Profile file was not created.");
+        }
+
+        private static void LoadStampProfile()
+        {
+            string path = TempFile(".json");
+            StampProfile profile = new StampProfile { Name = "Loaded", PositionMode = StampPositionMode.TopLeft };
+            StampProfileService service = new StampProfileService();
+            service.SaveProfile(path, profile);
+            StampProfile loaded = service.LoadProfile(path);
+            Assert(loaded.Name == "Loaded", "Profile name was not loaded.");
+            Assert(loaded.PositionMode == StampPositionMode.TopLeft, "Profile position was not loaded.");
+        }
+
+        private static void GenerateStampText()
+        {
+            StampProfile profile = new StampProfile { IncludeCustomText = true, CustomText = "Custom line" };
+            string text = StampTextBuilder.Build(profile, null, "Reason", DateTime.Now);
+            AssertContains(text, "Reason");
+            AssertContains(text, "Custom line");
+        }
+
+        private static void WrapStampText()
+        {
+            string wrapped = StampTextBuilder.WrapText("one two three four", 7);
+            Assert(wrapped.Contains(Environment.NewLine), "Expected wrapped text.");
+        }
+
+        private static void SaveSettings()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "pdf-signer-settings-" + Guid.NewGuid().ToString("N"));
+            Environment.SetEnvironmentVariable("PDF_SIGNER_WINDOWS_SETTINGS_DIR", dir);
+            StampProfileService service = new StampProfileService();
+            service.SaveSettings(new ApplicationSettings { VerifyAfterSigning = true, StampProfile = new StampProfile { Name = "Saved" } });
+            ApplicationSettings loaded = service.LoadSettings();
+            Assert(loaded.VerifyAfterSigning, "VerifyAfterSigning was not saved.");
+            Assert(loaded.StampProfile.Name == "Saved", "Stamp profile was not saved.");
+            Environment.SetEnvironmentVariable("PDF_SIGNER_WINDOWS_SETTINGS_DIR", null);
+        }
+
+        private static void BuiltInProfiles()
+        {
+            IList<StampProfile> profiles = new StampProfileService().BuiltInProfiles();
+            Assert(profiles.Count >= 3, "Expected built-in profiles.");
+        }
+
+        private static void NormalizeCustomSize()
+        {
+            StampProfile profile = new StampProfile { SizeMode = StampSizeMode.Custom, Width = 10, Height = 10, OpacityPercent = 200 };
+            profile.Normalize();
+            Assert(profile.Width >= 120, "Width was not normalized.");
+            Assert(profile.Height >= 54, "Height was not normalized.");
+            Assert(profile.OpacityPercent == 100, "Opacity was not normalized.");
+        }
+
+        private static void TxtReportContainsStatus()
+        {
+            SignatureVerificationReport report = NewReport(VerificationStatus.VALID);
+            AssertContains(report.ToText(), "Status: VALID");
+        }
+
+        private static void HtmlReportEscapesText()
+        {
+            SignatureVerificationReport report = NewReport(VerificationStatus.INVALID);
+            report.Certificate.Subject = "<subject>";
+            string html = report.ToHtml();
+            AssertContains(html, "&lt;subject&gt;");
+        }
+
+        private static void PostSigningVerificationSuccess()
+        {
+            SignatureVerificationReport report = new PostSigningVerificationService(new MockSignatureVerifier(VerificationStatus.VALID)).VerifyCreatedSignature("signed.pdf");
+            Assert(report.Status == VerificationStatus.VALID, "Expected successful post-signing verification.");
+        }
+
+        private static void PostSigningVerificationFailure()
+        {
+            SignatureVerificationReport report = new PostSigningVerificationService(new MockSignatureVerifier(VerificationStatus.INVALID)).VerifyCreatedSignature("signed.pdf");
+            Assert(report.Status == VerificationStatus.INVALID, "Expected failed post-signing verification.");
+        }
+
         private static CryptoProDiagnosticsService CreateService(
             Func<Type> getComType,
             Func<IEnumerable<CertificateDiagnosticInfo>> certificates,
@@ -125,7 +297,7 @@ namespace PdfSignerWindows.Tests
                 delegate { return getComType(); },
                 certificates,
                 delegate { return cryptoProInstalled; },
-                delegate { return new Version(0, 5, 0, 0); });
+                delegate { return new System.Version(0, 7, 0, 0); });
         }
 
         private static CertificateDiagnosticInfo Certificate(bool validNow, bool hasPrivateKey, bool suitable, string message)
@@ -179,6 +351,38 @@ namespace PdfSignerWindows.Tests
             return dir;
         }
 
+        private static string TempFile(string extension)
+        {
+            return Path.Combine(Path.GetTempPath(), "pdf-signer-windows-tests-" + Guid.NewGuid().ToString("N") + extension);
+        }
+
+        private static string CreateUnsignedPdf()
+        {
+            string path = TempFile(".pdf");
+            using (FileStream stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+            using (Document document = new Document())
+            {
+                PdfWriter.GetInstance(document, stream);
+                document.Open();
+                document.Add(new Paragraph("Unsigned test PDF"));
+            }
+
+            return path;
+        }
+
+        private static SignatureVerificationReport NewReport(VerificationStatus status)
+        {
+            return new SignatureVerificationReport
+            {
+                FilePath = "file.pdf",
+                Format = "PDF",
+                Status = status,
+                StatusDescription = "Test",
+                SignatureExists = status != VerificationStatus.INVALID,
+                SignatureContainerValid = status == VerificationStatus.VALID
+            };
+        }
+
         private static void Run(string name, Action test)
         {
             try
@@ -190,6 +394,60 @@ namespace PdfSignerWindows.Tests
             {
                 _failures++;
                 Console.Error.WriteLine("FAIL " + name + ": " + ex.Message);
+            }
+        }
+
+        private sealed class MockCadesVerifier : CadesComSignatureVerifier
+        {
+            private readonly VerificationStatus _status;
+            private readonly bool _certificateWarning;
+
+            public MockCadesVerifier(VerificationStatus status)
+                : this(status, false)
+            {
+            }
+
+            public MockCadesVerifier(VerificationStatus status, bool certificateWarning)
+            {
+                _status = status;
+                _certificateWarning = certificateWarning;
+            }
+
+            public override void Verify(string signaturePath, string contentPath, SignatureVerificationReport report)
+            {
+                report.SignatureExists = true;
+                report.SignatureContainerValid = _status != VerificationStatus.INVALID;
+                report.Status = _status;
+                report.StatusDescription = _status == VerificationStatus.INVALID ? "Damaged signature." : "Mock signature.";
+                report.Certificate.Subject = _certificateWarning ? string.Empty : "CN=Signer";
+                report.Certificate.Issuer = "CN=CA";
+                report.Certificate.SerialNumber = "01";
+                report.Certificate.Thumbprint = "001122";
+                report.Certificate.SignatureAlgorithm = "CAdES-BES";
+                if (_certificateWarning)
+                {
+                    report.Warnings.Add("Certificate details are incomplete.");
+                }
+
+                if (_status == VerificationStatus.INVALID)
+                {
+                    report.Errors.Add("Damaged signature.");
+                }
+            }
+        }
+
+        private sealed class MockSignatureVerifier : ISignatureVerifier
+        {
+            private readonly VerificationStatus _status;
+
+            public MockSignatureVerifier(VerificationStatus status)
+            {
+                _status = status;
+            }
+
+            public SignatureVerificationReport Verify(string path)
+            {
+                return NewReport(_status);
             }
         }
     }

@@ -17,8 +17,11 @@ namespace PdfSignerWindows
         private readonly Localization _text = new Localization();
         private readonly CertificateService _certificateService = new CertificateService();
         private readonly CadesComSigner _cadesSigner = new CadesComSigner();
+        private readonly StampProfileService _profileService = new StampProfileService();
         private readonly BindingList<string> _files = new BindingList<string>();
         private readonly BindingList<CertificateRow> _certificateRows = new BindingList<CertificateRow>();
+        private ApplicationSettings _settings;
+        private StampProfile _stampProfile;
 
         private ListBox _fileList;
         private DataGridView _certificateGrid;
@@ -26,14 +29,19 @@ namespace PdfSignerWindows
         private TextBox _reason;
         private CheckBox _detachedSignature;
         private CheckBox _saveNextToSource;
+        private CheckBox _verifyAfterSigning;
         private Button _signButton;
         private Button _aboutButton;
         private Button _diagnosticsButton;
+        private Button _verifyButton;
+        private Button _stampEditorButton;
         private ProgressBar _progress;
         private Label _status;
 
         public MainForm()
         {
+            _settings = _profileService.LoadSettings();
+            _stampProfile = _settings.StampProfile == null ? new StampProfile() : _settings.StampProfile.Clone();
             InitializeComponent();
             LoadCertificates();
         }
@@ -43,6 +51,9 @@ namespace PdfSignerWindows
             Text = _text.AppTitle;
             MinimumSize = new Size(820, 660);
             StartPosition = FormStartPosition.CenterScreen;
+            AllowDrop = true;
+            DragEnter += OnDragEnter;
+            DragDrop += OnDragDrop;
             Icon icon = LoadAppIcon();
             if (icon != null)
             {
@@ -57,7 +68,7 @@ namespace PdfSignerWindows
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 28));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 72));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 156));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 190));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             Controls.Add(root);
@@ -173,12 +184,13 @@ namespace PdfSignerWindows
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
             panel.ColumnCount = 3;
-            panel.RowCount = 4;
+            panel.RowCount = 5;
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
 
@@ -222,6 +234,15 @@ namespace PdfSignerWindows
             panel.Controls.Add(_saveNextToSource, 1, 3);
             panel.SetColumnSpan(_saveNextToSource, 2);
 
+            _verifyAfterSigning = new CheckBox();
+            _verifyAfterSigning.Text = _text.VerifyAfterSigning;
+            _verifyAfterSigning.Dock = DockStyle.Fill;
+            _verifyAfterSigning.TextAlign = ContentAlignment.MiddleLeft;
+            _verifyAfterSigning.Checked = _settings.VerifyAfterSigning;
+            _verifyAfterSigning.CheckedChanged += delegate { SaveCurrentSettings(); };
+            panel.Controls.Add(_verifyAfterSigning, 1, 4);
+            panel.SetColumnSpan(_verifyAfterSigning, 2);
+
             return panel;
         }
 
@@ -229,9 +250,11 @@ namespace PdfSignerWindows
         {
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.ColumnCount = 4;
+            panel.ColumnCount = 6;
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
 
@@ -247,19 +270,33 @@ namespace PdfSignerWindows
             _progress.Minimum = 0;
             panel.Controls.Add(_progress, 1, 0);
 
+            _verifyButton = new Button();
+            _verifyButton.Text = _text.VerifySignature;
+            _verifyButton.Width = 130;
+            _verifyButton.Height = 32;
+            _verifyButton.Click += delegate { ShowVerification(null); };
+            panel.Controls.Add(_verifyButton, 2, 0);
+
+            _stampEditorButton = new Button();
+            _stampEditorButton.Text = _text.StampEditor;
+            _stampEditorButton.Width = 140;
+            _stampEditorButton.Height = 32;
+            _stampEditorButton.Click += delegate { ShowStampEditor(); };
+            panel.Controls.Add(_stampEditorButton, 3, 0);
+
             _aboutButton = new Button();
             _aboutButton.Text = _text.About;
             _aboutButton.Width = 120;
             _aboutButton.Height = 32;
             _aboutButton.Click += delegate { ShowAbout(); };
-            panel.Controls.Add(_aboutButton, 2, 0);
+            panel.Controls.Add(_aboutButton, 4, 0);
 
             _diagnosticsButton = new Button();
             _diagnosticsButton.Text = _text.Diagnostics;
             _diagnosticsButton.Width = 130;
             _diagnosticsButton.Height = 32;
             _diagnosticsButton.Click += delegate { ShowDiagnostics(); };
-            panel.Controls.Add(_diagnosticsButton, 3, 0);
+            panel.Controls.Add(_diagnosticsButton, 5, 0);
 
             return panel;
         }
@@ -340,6 +377,31 @@ namespace PdfSignerWindows
             }
         }
 
+        private void ShowVerification(string[] files)
+        {
+            using (VerificationForm form = new VerificationForm(_text))
+            {
+                if (files != null)
+                {
+                    form.AddFiles(files);
+                }
+
+                form.ShowDialog(this);
+            }
+        }
+
+        private void ShowStampEditor()
+        {
+            using (StampEditorForm form = new StampEditorForm(_text, _stampProfile))
+            {
+                if (form.ShowDialog(this) == DialogResult.OK)
+                {
+                    _stampProfile = form.Profile.Clone();
+                    SaveCurrentSettings();
+                }
+            }
+        }
+
         private CertificateInfo GetSelectedCertificate()
         {
             if (_certificateGrid.CurrentRow == null)
@@ -377,6 +439,7 @@ namespace PdfSignerWindows
             string reason = _reason.Text;
             bool createDetachedSignature = _detachedSignature.Checked;
             bool saveNextToSource = _saveNextToSource.Checked;
+            bool verifyAfterSigning = _verifyAfterSigning.Checked;
             _progress.Maximum = files.Length;
             _progress.Value = 0;
             _signButton.Enabled = false;
@@ -389,8 +452,15 @@ namespace PdfSignerWindows
                     string file = files[i];
                     AppLogger.Info("Signing started: " + Path.GetFileName(file));
                     _status.Text = _text.SignedCount(i, files.Length) + ": " + Path.GetFileName(file);
-                    await Task.Run(delegate { pdfSigningService.SignPdf(file, outputFolder, certificate, reason, createDetachedSignature, saveNextToSource); });
+                    string signedPath = await Task.Run(delegate { return pdfSigningService.SignPdf(file, outputFolder, certificate, reason, createDetachedSignature, saveNextToSource, _stampProfile); });
                     AppLogger.Info("Signing completed: " + Path.GetFileName(file));
+                    if (verifyAfterSigning)
+                    {
+                        SignatureVerificationReport report = await Task.Run(delegate { return new PostSigningVerificationService().VerifyCreatedSignature(signedPath); });
+                        MessageBoxIcon icon = report.Status == VerificationStatus.INVALID ? MessageBoxIcon.Warning : MessageBoxIcon.Information;
+                        MessageBox.Show(this, report.Status + ": " + report.StatusDescription, _text.VerificationTitle, MessageBoxButtons.OK, icon);
+                    }
+
                     _progress.Value = i + 1;
                     _status.Text = _text.SignedCount(i + 1, files.Length);
                 }
@@ -408,6 +478,50 @@ namespace PdfSignerWindows
             finally
             {
                 _signButton.Enabled = true;
+            }
+        }
+
+        private void SaveCurrentSettings()
+        {
+            _settings.StampProfile = _stampProfile == null ? new StampProfile() : _stampProfile.Clone();
+            _settings.VerifyAfterSigning = _verifyAfterSigning != null && _verifyAfterSigning.Checked;
+            _settings.LastStampProfileName = _settings.StampProfile.Name;
+            _profileService.SaveSettings(_settings);
+        }
+
+        private void OnDragEnter(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                e.Effect = DragDropEffects.Copy;
+            }
+        }
+
+        private void OnDragDrop(object sender, DragEventArgs e)
+        {
+            string[] dropped = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (dropped == null || dropped.Length == 0)
+            {
+                return;
+            }
+
+            List<string> verificationFiles = new List<string>();
+            foreach (string file in dropped)
+            {
+                string extension = Path.GetExtension(file).ToLowerInvariant();
+                if (extension == ".sig" || extension == ".p7s")
+                {
+                    verificationFiles.Add(file);
+                }
+                else if (extension == ".pdf" && !_files.Contains(file))
+                {
+                    _files.Add(file);
+                }
+            }
+
+            if (verificationFiles.Count > 0)
+            {
+                ShowVerification(verificationFiles.ToArray());
             }
         }
 
