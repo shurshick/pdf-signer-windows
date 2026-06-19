@@ -20,10 +20,12 @@ namespace PdfSignerWindows
         private readonly StampProfileService _profileService = new StampProfileService();
         private readonly BindingList<string> _files = new BindingList<string>();
         private readonly BindingList<CertificateRow> _certificateRows = new BindingList<CertificateRow>();
+        private readonly ToolTip _toolTip = new ToolTip();
         private ApplicationSettings _settings;
         private StampProfile _stampProfile;
 
         private ListBox _fileList;
+        private Label _fileSummary;
         private DataGridView _certificateGrid;
         private TextBox _outputFolder;
         private TextBox _reason;
@@ -65,10 +67,10 @@ namespace PdfSignerWindows
             root.ColumnCount = 1;
             root.RowCount = 6;
             root.Padding = new Padding(12);
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 28));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 72));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 190));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 224));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             Controls.Add(root);
@@ -92,10 +94,30 @@ namespace PdfSignerWindows
             group.Text = _text.Files;
             group.Dock = DockStyle.Fill;
 
+            TableLayoutPanel layout = new TableLayoutPanel();
+            layout.Dock = DockStyle.Fill;
+            layout.RowCount = 2;
+            layout.ColumnCount = 1;
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+            group.Controls.Add(layout);
+
             _fileList = new ListBox();
             _fileList.Dock = DockStyle.Fill;
+            _fileList.HorizontalScrollbar = true;
+            _fileList.SelectionMode = SelectionMode.MultiExtended;
             _fileList.DataSource = _files;
-            group.Controls.Add(_fileList);
+            _fileList.KeyDown += OnFileListKeyDown;
+            _fileList.DoubleClick += OnFileListDoubleClick;
+            _fileList.MouseMove += OnFileListMouseMove;
+            layout.Controls.Add(_fileList, 0, 0);
+
+            _fileSummary = new Label();
+            _fileSummary.Dock = DockStyle.Fill;
+            _fileSummary.TextAlign = ContentAlignment.MiddleLeft;
+            layout.Controls.Add(_fileSummary, 0, 1);
+            _files.ListChanged += delegate { UpdateFileSummary(); };
+            UpdateFileSummary();
             return group;
         }
 
@@ -115,14 +137,7 @@ namespace PdfSignerWindows
             Button remove = new Button();
             remove.Text = _text.RemoveFile;
             remove.Width = 90;
-            remove.Click += delegate
-            {
-                string selected = _fileList.SelectedItem as string;
-                if (selected != null)
-                {
-                    _files.Remove(selected);
-                }
-            };
+            remove.Click += delegate { RemoveSelectedFiles(); };
             panel.Controls.Add(remove);
 
             Button clear = new Button();
@@ -158,10 +173,12 @@ namespace PdfSignerWindows
             _certificateGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _certificateGrid.DataSource = _certificateRows;
             _certificateGrid.RowTemplate.Height = 26;
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "CN", DataPropertyName = "Name", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Store", DataPropertyName = "Store", Width = 110 });
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Valid to", DataPropertyName = "ValidTo", Width = 120 });
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Thumbprint", DataPropertyName = "Thumbprint", Width = 220 });
+            _certificateGrid.ScrollBars = ScrollBars.Vertical;
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Владелец", DataPropertyName = "Name", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Организация", DataPropertyName = "Organization", Width = 150 });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Срок", DataPropertyName = "ValidTo", Width = 110 });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Ключ", DataPropertyName = "PrivateKeyStatus", Width = 90 });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Статус", DataPropertyName = "Status", Width = 140 });
             layout.Controls.Add(_certificateGrid, 0, 0);
 
             FlowLayoutPanel buttons = new FlowLayoutPanel();
@@ -184,12 +201,13 @@ namespace PdfSignerWindows
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
             panel.ColumnCount = 3;
-            panel.RowCount = 5;
+            panel.RowCount = 6;
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
@@ -243,7 +261,130 @@ namespace PdfSignerWindows
             panel.Controls.Add(_verifyAfterSigning, 1, 4);
             panel.SetColumnSpan(_verifyAfterSigning, 2);
 
+            FlowLayoutPanel settingsButtons = new FlowLayoutPanel();
+            settingsButtons.Dock = DockStyle.Fill;
+            settingsButtons.FlowDirection = FlowDirection.LeftToRight;
+            settingsButtons.Margin = new Padding(0);
+
+            Button exportSettings = new Button();
+            exportSettings.Text = _text.ExportSettings;
+            exportSettings.Width = 150;
+            exportSettings.Click += delegate { ExportCurrentSettings(); };
+            settingsButtons.Controls.Add(exportSettings);
+
+            Button importSettings = new Button();
+            importSettings.Text = _text.ImportSettings;
+            importSettings.Width = 150;
+            importSettings.Click += delegate { ImportCurrentSettings(); };
+            settingsButtons.Controls.Add(importSettings);
+
+            panel.Controls.Add(settingsButtons, 1, 5);
+            panel.SetColumnSpan(settingsButtons, 2);
+
             return panel;
+        }
+
+        private void UpdateFileSummary()
+        {
+            if (_fileSummary == null)
+            {
+                return;
+            }
+
+            long total = 0;
+            foreach (string file in _files)
+            {
+                try
+                {
+                    if (File.Exists(file))
+                    {
+                        total += new FileInfo(file).Length;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            _fileSummary.Text = _text.FileSummary(_files.Count, FormatBytes(total));
+        }
+
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes >= 1024L * 1024L * 1024L)
+            {
+                return (bytes / 1024d / 1024d / 1024d).ToString("0.##") + " ГБ";
+            }
+
+            if (bytes >= 1024L * 1024L)
+            {
+                return (bytes / 1024d / 1024d).ToString("0.##") + " МБ";
+            }
+
+            if (bytes >= 1024L)
+            {
+                return (bytes / 1024d).ToString("0.##") + " КБ";
+            }
+
+            return bytes + " Б";
+        }
+
+        private void RemoveSelectedFiles()
+        {
+            List<string> selected = _fileList.SelectedItems.Cast<string>().ToList();
+            foreach (string file in selected)
+            {
+                _files.Remove(file);
+            }
+        }
+
+        private void OnFileListKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Delete)
+            {
+                RemoveSelectedFiles();
+                e.Handled = true;
+            }
+            else if (e.Control && e.KeyCode == Keys.A)
+            {
+                for (int i = 0; i < _fileList.Items.Count; i++)
+                {
+                    _fileList.SetSelected(i, true);
+                }
+
+                e.Handled = true;
+            }
+        }
+
+        private void OnFileListDoubleClick(object sender, EventArgs e)
+        {
+            string selected = _fileList.SelectedItem as string;
+            if (string.IsNullOrWhiteSpace(selected) || !File.Exists(selected))
+            {
+                return;
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + selected + "\"");
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Failed to open PDF location", ex);
+            }
+        }
+
+        private void OnFileListMouseMove(object sender, MouseEventArgs e)
+        {
+            int index = _fileList.IndexFromPoint(e.Location);
+            if (index >= 0 && index < _fileList.Items.Count)
+            {
+                string path = Convert.ToString(_fileList.Items[index]);
+                if (_toolTip.GetToolTip(_fileList) != path)
+                {
+                    _toolTip.SetToolTip(_fileList, path);
+                }
+            }
         }
 
         private Control BuildActionPanel()
@@ -514,6 +655,61 @@ namespace PdfSignerWindows
             _profileService.SaveSettings(_settings);
         }
 
+        private void ExportCurrentSettings()
+        {
+            SaveCurrentSettings();
+            SaveFileDialog dialog = new SaveFileDialog();
+            dialog.Filter = _text.JsonFileFilter;
+            dialog.FileName = "pdf-signer-windows-settings.json";
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                new SettingsTransferService().ExportSettings(dialog.FileName, _settings);
+                MessageBox.Show(this, _text.SettingsExported, _text.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Settings export failed", ex);
+                MessageBox.Show(this, ErrorMessageMapper.ToUserMessage(ex), _text.Failed, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ImportCurrentSettings()
+        {
+            OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Filter = _text.JsonFileFilter;
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            ApplicationSettings imported;
+            try
+            {
+                imported = new SettingsTransferService().ImportSettings(dialog.FileName, _settings);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Settings import failed", ex);
+                MessageBox.Show(this, _text.SettingsImportFailed + Environment.NewLine + ErrorMessageMapper.ToUserMessage(ex), _text.Failed, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            _settings = imported;
+            _stampProfile = _settings.StampProfile == null ? new StampProfile() : _settings.StampProfile.Clone();
+            if (_verifyAfterSigning != null)
+            {
+                _verifyAfterSigning.Checked = _settings.VerifyAfterSigning;
+            }
+
+            _profileService.SaveSettings(_settings);
+            MessageBox.Show(this, _text.SettingsImported, _text.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         private void OnDragEnter(object sender, DragEventArgs e)
         {
             if (e.Data.GetDataPresent(DataFormats.FileDrop))
@@ -556,16 +752,57 @@ namespace PdfSignerWindows
             {
                 Certificate = certificate;
                 Name = certificate.DisplayName;
+                Organization = ExtractSubjectPart(certificate.Subject, "O");
                 Store = certificate.StoreName;
                 ValidTo = certificate.NotAfter.ToString("yyyy-MM-dd");
                 Thumbprint = certificate.Thumbprint;
+                PrivateKeyStatus = certificate.HasPrivateKey ? "Есть" : "Нет";
+                if (certificate.NotAfter < DateTime.Now)
+                {
+                    Status = "Просрочен";
+                }
+                else if (certificate.NotBefore > DateTime.Now)
+                {
+                    Status = "Еще не действует";
+                }
+                else if (!certificate.HasPrivateKey)
+                {
+                    Status = "Нет закрытого ключа";
+                }
+                else
+                {
+                    Status = "Готов";
+                }
             }
 
             public CertificateInfo Certificate { get; private set; }
             public string Name { get; private set; }
+            public string Organization { get; private set; }
             public string Store { get; private set; }
             public string ValidTo { get; private set; }
             public string Thumbprint { get; private set; }
+            public string PrivateKeyStatus { get; private set; }
+            public string Status { get; private set; }
+
+            private static string ExtractSubjectPart(string subject, string key)
+            {
+                if (string.IsNullOrWhiteSpace(subject))
+                {
+                    return string.Empty;
+                }
+
+                string marker = key + "=";
+                foreach (string part in subject.Split(','))
+                {
+                    string trimmed = part.Trim();
+                    if (trimmed.StartsWith(marker, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return trimmed.Substring(marker.Length);
+                    }
+                }
+
+                return string.Empty;
+            }
         }
     }
 }

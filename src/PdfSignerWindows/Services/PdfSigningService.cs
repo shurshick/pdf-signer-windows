@@ -115,6 +115,7 @@ namespace PdfSignerWindows.Services
             stampText = validation.WrappedText;
             BaseFont baseFont = CreateStampFont();
             BaseColor stampBlue = new BaseColor(0, 74, 173);
+            SmartStampPlacementService placementService = new SmartStampPlacementService();
 
             for (int pageNumber = 1; pageNumber <= reader.NumberOfPages; pageNumber++)
             {
@@ -124,7 +125,7 @@ namespace PdfSignerWindows.Services
                 }
 
                 Rectangle page = reader.GetPageSizeWithRotation(pageNumber);
-                Rectangle stamp = BuildStampRectangle(page, profile);
+                Rectangle stamp = profile.AutoPlace ? placementService.FindPlacement(reader, pageNumber, profile) : BuildStampRectangle(page, profile);
                 PdfContentByte canvas = stamper.GetOverContent(pageNumber);
                 PdfGState state = new PdfGState();
                 float opacity = Math.Max(0f, Math.Min(1f, profile.OpacityPercent / 100f));
@@ -137,12 +138,14 @@ namespace PdfSignerWindows.Services
                 canvas.SetLineWidth(1.2f);
                 canvas.RoundRectangle(stamp.Left, stamp.Bottom, stamp.Width, stamp.Height, 4f);
                 canvas.Stroke();
+                DrawLogoIfAvailable(canvas, stamp, profile);
 
                 ColumnText column = new ColumnText(canvas);
                 Font font = new Font(baseFont, validation.FontSize, Font.NORMAL, stampBlue);
+                float textLeft = stamp.Left + 6f + LogoTextOffset(profile);
                 column.SetSimpleColumn(
                     new Phrase(stampText, font),
-                    stamp.Left + 6f,
+                    textLeft,
                     stamp.Bottom + 5f,
                     stamp.Right - 6f,
                     stamp.Top - 5f,
@@ -150,6 +153,46 @@ namespace PdfSignerWindows.Services
                     Element.ALIGN_LEFT);
                 column.Go();
                 canvas.RestoreState();
+            }
+        }
+
+        private static float LogoTextOffset(StampProfile profile)
+        {
+            return HasLogo(profile) ? Math.Min(42f, profile.Width * 0.22f) : 0f;
+        }
+
+        private static bool HasLogo(StampProfile profile)
+        {
+            return profile != null
+                && !string.IsNullOrWhiteSpace(profile.LogoPath)
+                && File.Exists(profile.LogoPath);
+        }
+
+        private static void DrawLogoIfAvailable(PdfContentByte canvas, Rectangle stamp, StampProfile profile)
+        {
+            if (!HasLogo(profile))
+            {
+                return;
+            }
+
+            try
+            {
+                FileInfo file = new FileInfo(profile.LogoPath);
+                if (file.Length > 1024 * 1024)
+                {
+                    return;
+                }
+
+                iTextSharp.text.Image logo = iTextSharp.text.Image.GetInstance(profile.LogoPath);
+                float maxWidth = Math.Min(38f, stamp.Width * 0.2f) * profile.LogoScalePercent / 100f;
+                float maxHeight = Math.Min(38f, stamp.Height - 12f) * profile.LogoScalePercent / 100f;
+                logo.ScaleToFit(maxWidth, maxHeight);
+                logo.SetAbsolutePosition(stamp.Left + 6f, stamp.Top - 6f - logo.ScaledHeight);
+                canvas.AddImage(logo);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Failed to draw stamp logo", ex);
             }
         }
 
@@ -186,39 +229,7 @@ namespace PdfSignerWindows.Services
 
         private static Rectangle BuildStampRectangle(Rectangle page, StampProfile profile)
         {
-            float width = profile.Width;
-            float height = profile.Height;
-            float margin = profile.Margin;
-            float left;
-            float bottom;
-
-            switch (profile.PositionMode)
-            {
-                case StampPositionMode.TopLeft:
-                    left = page.Left + margin;
-                    bottom = page.Top - margin - height;
-                    break;
-                case StampPositionMode.TopRight:
-                    left = page.Right - margin - width;
-                    bottom = page.Top - margin - height;
-                    break;
-                case StampPositionMode.BottomLeft:
-                    left = page.Left + margin;
-                    bottom = page.Bottom + margin;
-                    break;
-                case StampPositionMode.Custom:
-                    left = page.Left + profile.X;
-                    bottom = page.Bottom + profile.Y;
-                    break;
-                default:
-                    left = page.Right - margin - width;
-                    bottom = page.Bottom + margin;
-                    break;
-            }
-
-            left = Math.Max(page.Left + 2f, Math.Min(left, page.Right - width - 2f));
-            bottom = Math.Max(page.Bottom + 2f, Math.Min(bottom, page.Top - height - 2f));
-            return new Rectangle(left, bottom, left + width, bottom + height);
+            return new SmartStampPlacementService().BuildRectangle(page, profile, profile.PositionMode);
         }
 
         private static string CreateOutputPath(string inputPath, string outputDirectory)

@@ -14,8 +14,8 @@
     <AssemblyDescription>Desktop PDF signing and visible stamp tool for Windows with CryptoPro CSP</AssemblyDescription>
     <Company>shurshick</Company>
     <Authors>shurshick</Authors>
-    <Version>0.7.0</Version>
-    <FileVersion>0.7.0.0</FileVersion>
+    <Version>0.8.0</Version>
+    <FileVersion>0.8.0.0</FileVersion>
     <Copyright>Copyright (c) 2026 shurshick</Copyright>
   </PropertyGroup>
 

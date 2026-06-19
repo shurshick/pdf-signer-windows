@@ -44,7 +44,9 @@ namespace PdfSignerWindows.Services
                 format.Trimming = StringTrimming.EllipsisWord;
                 format.FormatFlags = StringFormatFlags.LineLimit;
                 graphics.DrawRectangle(pen, stamp.X, stamp.Y, stamp.Width, stamp.Height);
-                RectangleF textRect = new RectangleF(stamp.X + 7, stamp.Y + 7, Math.Max(1, stamp.Width - 14), Math.Max(1, stamp.Height - 14));
+                DrawLogo(graphics, profile, stamp);
+                float logoOffset = HasLogo(profile) ? Math.Min(42f, stamp.Width * 0.22f) : 0f;
+                RectangleF textRect = new RectangleF(stamp.X + 7 + logoOffset, stamp.Y + 7, Math.Max(1, stamp.Width - 14 - logoOffset), Math.Max(1, stamp.Height - 14));
                 graphics.DrawString(textToDraw ?? string.Empty, font, brush, textRect, format);
             }
 
@@ -55,6 +57,40 @@ namespace PdfSignerWindows.Services
                 {
                     graphics.DrawString("Предупреждение: текст может не помещаться или быть плохо читаемым.", font, warning, page.Left + 8, page.Bottom - 22);
                 }
+            }
+        }
+
+        private static bool HasLogo(StampProfile profile)
+        {
+            return profile != null
+                && !string.IsNullOrWhiteSpace(profile.LogoPath)
+                && System.IO.File.Exists(profile.LogoPath);
+        }
+
+        private static void DrawLogo(Graphics graphics, StampProfile profile, RectangleF stamp)
+        {
+            if (!HasLogo(profile))
+            {
+                return;
+            }
+
+            try
+            {
+                System.IO.FileInfo file = new System.IO.FileInfo(profile.LogoPath);
+                if (file.Length > 1024 * 1024)
+                {
+                    return;
+                }
+
+                using (Image image = Image.FromFile(profile.LogoPath))
+                {
+                    float max = Math.Min(36f, stamp.Height - 12f) * profile.LogoScalePercent / 100f;
+                    RectangleF logo = new RectangleF(stamp.X + 7, stamp.Y + 7, max, max);
+                    graphics.DrawImage(image, logo);
+                }
+            }
+            catch
+            {
             }
         }
 

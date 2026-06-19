@@ -37,6 +37,7 @@ namespace PdfSignerWindows.Models
             IncludeReason = false;
             IncludeLocation = false;
             IncludeSigningDateTime = false;
+            AutoPlace = false;
             IncludeCustomText = false;
             CustomText = string.Empty;
         }
@@ -82,6 +83,9 @@ namespace PdfSignerWindows.Models
         [DataMember] public bool IncludeLocation { get; set; }
         [DataMember] public bool IncludeSigningDateTime { get; set; }
         [DataMember(Name = "showSigningDateTime")] public bool JsonSigningDateTime { get { return IncludeSigningDateTime; } set { IncludeSigningDateTime = value; } }
+        [DataMember(Name = "autoPlace")] public bool AutoPlace { get; set; }
+        [DataMember(Name = "logoPath")] public string LogoPath { get; set; }
+        [DataMember(Name = "logoScalePercent")] public int LogoScalePercent { get; set; }
         [DataMember] public bool IncludeCustomText { get; set; }
         [DataMember(Name = "customText")] public string CustomText { get; set; }
 
@@ -146,6 +150,8 @@ namespace PdfSignerWindows.Models
             Width = MmToPoints(WidthMm);
             Height = MmToPoints(HeightMm);
             if (string.IsNullOrWhiteSpace(CustomText)) CustomText = string.Empty;
+            if (LogoScalePercent <= 0) LogoScalePercent = 100;
+            if (LogoScalePercent > 300) LogoScalePercent = 300;
         }
 
         public static float MmToPoints(float mm)

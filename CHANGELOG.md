@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.8.0-ui-polish-smart-placement
+
+- Updated the main window layout: larger PDF list, compact certificate grid, thin full-width progress row, evenly distributed action buttons.
+- Added PDF list summary with file count and total size, multi-select removal, Delete, Ctrl+A, horizontal scroll, full-path tooltip, and double-click file location opening.
+- Added localized enum names in the stamp editor instead of raw English enum values.
+- Added smart stamp placement based on iTextSharp text block rectangles and standard fallback positions.
+- Added manual stamp placement in preview, X/Y coordinates in PDF points and millimeters, and reset position action.
+- Added PNG/JPG logo support in the stamp and preview, with scale setting and 1 MB safety limit.
+- Added settings export/import as JSON with damaged JSON protection.
+- Expanded tests from 46 to 77 scenarios.
+- Updated README, release notes, and documentation for stamp placement, UI polish, localization, and settings transfer.
+
 ## v0.7.0-verification-stamp-editor
 
 - Added signature verification mode for PDF, `.sig`, and `.p7s`.

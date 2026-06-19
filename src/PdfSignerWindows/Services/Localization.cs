@@ -42,6 +42,7 @@ namespace PdfSignerWindows.Services
         public string Ready { get { return _ru ? "Готово" : "Ready"; } }
         public string LoadingCertificates { get { return _ru ? "Загрузка сертификатов..." : "Loading certificates..."; } }
         public string NoFiles { get { return _ru ? "Добавьте хотя бы один PDF-файл." : "Add at least one PDF file."; } }
+        public string FileSummary(int count, string size) { return _ru ? "Выбрано PDF: " + count + " | Общий размер: " + size : "Selected PDFs: " + count + " | Total size: " + size; }
         public string NoCertificate { get { return _ru ? "Выберите сертификат." : "Select a certificate."; } }
         public string Done { get { return _ru ? "Подписание завершено." : "Signing completed."; } }
         public string Failed { get { return _ru ? "Ошибка" : "Error"; } }
@@ -61,6 +62,11 @@ namespace PdfSignerWindows.Services
         public string HtmlFileFilter { get { return _ru ? "HTML-файлы (*.html)|*.html|Все файлы (*.*)|*.*" : "HTML files (*.html)|*.html|All files (*.*)|*.*"; } }
         public string NoVerificationFiles { get { return _ru ? "Добавьте PDF, SIG или P7S для проверки." : "Add PDF, SIG or P7S files to verify."; } }
         public string VerifyAfterSigning { get { return _ru ? "Проверять подпись после создания" : "Verify signature after signing"; } }
+        public string ExportSettings { get { return _ru ? "Экспорт настроек" : "Export settings"; } }
+        public string ImportSettings { get { return _ru ? "Импорт настроек" : "Import settings"; } }
+        public string SettingsExported { get { return _ru ? "Настройки экспортированы." : "Settings exported."; } }
+        public string SettingsImported { get { return _ru ? "Настройки импортированы." : "Settings imported."; } }
+        public string SettingsImportFailed { get { return _ru ? "Не удалось импортировать настройки. Текущие настройки не изменены." : "Settings import failed. Current settings were not changed."; } }
         public string StampEditor { get { return _ru ? "Редактор штампа" : "Stamp editor"; } }
         public string StampEditorTitle { get { return _ru ? "Редактор штампа" : "Stamp editor"; } }
         public string Preview { get { return _ru ? "Предварительный просмотр" : "Preview"; } }
@@ -68,10 +74,12 @@ namespace PdfSignerWindows.Services
         public string BuiltInProfile { get { return _ru ? "Профиль" : "Profile"; } }
         public string LoadProfile { get { return _ru ? "Загрузить профиль" : "Load profile"; } }
         public string SaveProfile { get { return _ru ? "Сохранить профиль" : "Save profile"; } }
+        public string ResetStampPosition { get { return _ru ? "Сбросить положение" : "Reset position"; } }
         public string StampTemplate { get { return _ru ? "Шаблон" : "Template"; } }
         public string StampPages { get { return _ru ? "Страницы" : "Pages"; } }
         public string SpecificPage { get { return _ru ? "Номер страницы" : "Page number"; } }
         public string StampPosition { get { return _ru ? "Положение" : "Position"; } }
+        public string StampCoordinates { get { return _ru ? "Координаты" : "Coordinates"; } }
         public string StampSize { get { return _ru ? "Размер" : "Size"; } }
         public string Width { get { return _ru ? "Ширина" : "Width"; } }
         public string Height { get { return _ru ? "Высота" : "Height"; } }
@@ -80,6 +88,7 @@ namespace PdfSignerWindows.Services
         public string FontSize { get { return _ru ? "Шрифт, pt" : "Font, pt"; } }
         public string MinFontSize { get { return _ru ? "Мин. шрифт, pt" : "Min font, pt"; } }
         public string Opacity { get { return _ru ? "Прозрачность" : "Opacity"; } }
+        public string AutoPlaceStamp { get { return _ru ? "Автоматически подобрать место штампа" : "Automatically place stamp"; } }
         public string IncludeOwner { get { return _ru ? "ФИО владельца" : "Owner name"; } }
         public string IncludeOrganization { get { return _ru ? "Организация" : "Organization"; } }
         public string IncludePosition { get { return _ru ? "Должность" : "Position"; } }
@@ -94,6 +103,13 @@ namespace PdfSignerWindows.Services
         public string IncludeSigningDateTime { get { return _ru ? "Дата/время при метке времени" : "Date/time when timestamped"; } }
         public string IncludeCustomText { get { return _ru ? "Пользовательский текст" : "Custom text"; } }
         public string CustomText { get { return _ru ? "Текст" : "Text"; } }
+        public string LogoPath { get { return _ru ? "Логотип" : "Logo"; } }
+        public string LogoScale { get { return _ru ? "Масштаб логотипа, %" : "Logo scale, %"; } }
+        public string ChooseLogo { get { return _ru ? "Выбрать" : "Choose"; } }
+        public string RemoveLogo { get { return _ru ? "Удалить" : "Remove"; } }
+        public string LogoTooLarge { get { return _ru ? "Файл логотипа больше 1 МБ." : "Logo file is larger than 1 MB."; } }
+        public string LogoMissing { get { return _ru ? "Файл логотипа недоступен." : "Logo file is not available."; } }
+        public string LogoFileFilter { get { return _ru ? "Изображения (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg|Все файлы (*.*)|*.*" : "Images (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg|All files (*.*)|*.*"; } }
         public string StampValidationTitle { get { return _ru ? "Проверка читаемости штампа" : "Stamp readability check"; } }
         public string ContinueSigningPrompt { get { return _ru ? "Продолжить подписание?" : "Continue signing?"; } }
         public string JsonFileFilter { get { return _ru ? "JSON-файлы (*.json)|*.json|Все файлы (*.*)|*.*" : "JSON files (*.json)|*.json|All files (*.*)|*.*"; } }

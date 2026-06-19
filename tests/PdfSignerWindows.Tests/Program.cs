@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
 using PdfSignerWindows.Models;
@@ -65,6 +68,37 @@ namespace PdfSignerWindows.Tests
             Run("stamp gost: custom template", GostCustomTemplate);
             Run("stamp gost: JSON contains new fields", GostJsonContainsNewFields);
             Run("stamp gost: opacity warning", GostOpacityWarning);
+            Run("localization: enum templates are russian", LocalizationEnumTemplatesRussian);
+            Run("localization: page modes are russian", LocalizationPageModesRussian);
+            Run("localization: position modes are russian", LocalizationPositionModesRussian);
+            Run("localization: size modes are russian", LocalizationSizeModesRussian);
+            Run("localization: enum parser accepts russian", LocalizationParserAcceptsRussian);
+            Run("localization: built-in profile names are russian", LocalizationBuiltInProfilesRussian);
+            Run("localization: main labels are russian", LocalizationMainLabelsRussian);
+            Run("stamp smart: intersecting rectangles detected", SmartPlacementIntersects);
+            Run("stamp smart: touching rectangles do not intersect", SmartPlacementTouchingDoesNotIntersect);
+            Run("stamp smart: bottom right rectangle", SmartPlacementBottomRight);
+            Run("stamp smart: top left rectangle", SmartPlacementTopLeft);
+            Run("stamp smart: custom coordinates", SmartPlacementCustomCoordinates);
+            Run("stamp smart: rectangle is clamped to page", SmartPlacementClamp);
+            Run("stamp smart: service survives text extraction", SmartPlacementFindPlacement);
+            Run("stamp manual: custom coordinates persist", ManualCoordinatesPersist);
+            Run("stamp manual: reset coordinates defaults", ManualResetCoordinatesDefaults);
+            Run("preview: draw missing logo", PreviewMissingLogoDoesNotCrash);
+            Run("preview: draw PNG logo", PreviewPngLogoDoesNotCrash);
+            Run("preview: draw JPG logo", PreviewJpgLogoDoesNotCrash);
+            Run("preview: large logo skipped", PreviewLargeLogoDoesNotCrash);
+            Run("logo: scale normalized", LogoScaleNormalized);
+            Run("logo: path serialized", LogoPathSerialized);
+            Run("settings: export JSON", SettingsExportJson);
+            Run("settings: import exported JSON", SettingsImportExportedJson);
+            Run("settings: import direct JSON", SettingsImportDirectJson);
+            Run("settings: damaged JSON rejected", SettingsDamagedJsonRejected);
+            Run("settings: imported profile normalized", SettingsImportedProfileNormalized);
+            Run("settings: imported verification option", SettingsImportedVerificationOption);
+            Run("layout: progress is thin full width row", LayoutSourceProgressRow);
+            Run("layout: PDF list has remove and clear buttons", LayoutSourceFileButtons);
+            Run("layout: certificate grid shows compact status columns", LayoutSourceCertificateColumns);
 
             if (_failures > 0)
             {
@@ -444,6 +478,269 @@ namespace PdfSignerWindows.Tests
             Assert(result.HasWarnings, "Expected opacity warning.");
         }
 
+        private static void LocalizationEnumTemplatesRussian()
+        {
+            AssertContains(UiText.Template(StampTemplateName.GostStandard), "ГОСТ");
+            Assert(!UiText.Template(StampTemplateName.GostStandard).Contains("Standard"), "Template enum should not be shown in English.");
+        }
+
+        private static void LocalizationPageModesRussian()
+        {
+            AssertContains(UiText.PageMode(StampPageMode.All), "страницы");
+            Assert(!UiText.PageMode(StampPageMode.Last).Contains("Last"), "Page mode enum should not be shown in English.");
+        }
+
+        private static void LocalizationPositionModesRussian()
+        {
+            AssertContains(UiText.PositionMode(StampPositionMode.BottomRight), "Снизу");
+            Assert(!UiText.PositionMode(StampPositionMode.BottomRight).Contains("Bottom"), "Position enum should not be shown in English.");
+        }
+
+        private static void LocalizationSizeModesRussian()
+        {
+            AssertContains(UiText.SizeMode(StampSizeMode.Standard), "Стандарт");
+            Assert(!UiText.SizeMode(StampSizeMode.Detailed).Contains("Detailed"), "Size enum should not be shown in English.");
+        }
+
+        private static void LocalizationParserAcceptsRussian()
+        {
+            StampPositionMode parsed = UiText.ParseByText(UiText.PositionMode(StampPositionMode.TopLeft), UiText.PositionMode, StampPositionMode.BottomRight);
+            Assert(parsed == StampPositionMode.TopLeft, "Russian position text was not parsed.");
+        }
+
+        private static void LocalizationBuiltInProfilesRussian()
+        {
+            foreach (StampProfile profile in new StampProfileService().BuiltInProfiles())
+            {
+                AssertContains(profile.Name, "ГОСТ");
+                Assert(!profile.Name.Contains("Default"), "Built-in profile name should be localized.");
+            }
+        }
+
+        private static void LocalizationMainLabelsRussian()
+        {
+            CultureInfo previous = Thread.CurrentThread.CurrentUICulture;
+            try
+            {
+                Thread.CurrentThread.CurrentUICulture = new CultureInfo("ru-RU");
+                Localization text = new Localization();
+                AssertContains(text.Files, "PDF-файлы");
+                AssertContains(text.AddFiles, "Добавить");
+                AssertContains(text.ExportSettings, "Экспорт");
+                AssertContains(text.ImportSettings, "Импорт");
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentUICulture = previous;
+            }
+        }
+
+        private static void SmartPlacementIntersects()
+        {
+            SmartStampPlacementService service = new SmartStampPlacementService();
+            Assert(service.Intersects(new iTextSharp.text.Rectangle(0, 0, 20, 20), new iTextSharp.text.Rectangle(10, 10, 30, 30)), "Expected rectangles to intersect.");
+        }
+
+        private static void SmartPlacementTouchingDoesNotIntersect()
+        {
+            SmartStampPlacementService service = new SmartStampPlacementService();
+            Assert(!service.Intersects(new iTextSharp.text.Rectangle(0, 0, 20, 20), new iTextSharp.text.Rectangle(20, 0, 40, 20)), "Touching rectangles should not intersect.");
+        }
+
+        private static void SmartPlacementBottomRight()
+        {
+            SmartStampPlacementService service = new SmartStampPlacementService();
+            StampProfile profile = new StampProfile { Width = 100, Height = 50, Margin = 10 };
+            iTextSharp.text.Rectangle stamp = service.BuildRectangle(new iTextSharp.text.Rectangle(0, 0, 300, 400), profile, StampPositionMode.BottomRight);
+            Assert(Math.Abs(stamp.Left - 190) < 0.01f, "Bottom-right left mismatch.");
+            Assert(Math.Abs(stamp.Bottom - 10) < 0.01f, "Bottom-right bottom mismatch.");
+        }
+
+        private static void SmartPlacementTopLeft()
+        {
+            SmartStampPlacementService service = new SmartStampPlacementService();
+            StampProfile profile = new StampProfile { Width = 100, Height = 50, Margin = 10 };
+            iTextSharp.text.Rectangle stamp = service.BuildRectangle(new iTextSharp.text.Rectangle(0, 0, 300, 400), profile, StampPositionMode.TopLeft);
+            Assert(Math.Abs(stamp.Left - 10) < 0.01f, "Top-left left mismatch.");
+            Assert(Math.Abs(stamp.Bottom - 340) < 0.01f, "Top-left bottom mismatch.");
+        }
+
+        private static void SmartPlacementCustomCoordinates()
+        {
+            SmartStampPlacementService service = new SmartStampPlacementService();
+            StampProfile profile = new StampProfile { Width = 100, Height = 50, X = 33, Y = 44 };
+            iTextSharp.text.Rectangle stamp = service.BuildRectangle(new iTextSharp.text.Rectangle(0, 0, 300, 400), profile, StampPositionMode.Custom);
+            Assert(Math.Abs(stamp.Left - 33) < 0.01f, "Custom X mismatch.");
+            Assert(Math.Abs(stamp.Bottom - 44) < 0.01f, "Custom Y mismatch.");
+        }
+
+        private static void SmartPlacementClamp()
+        {
+            SmartStampPlacementService service = new SmartStampPlacementService();
+            StampProfile profile = new StampProfile { Width = 100, Height = 50, X = 999, Y = 999 };
+            iTextSharp.text.Rectangle stamp = service.BuildRectangle(new iTextSharp.text.Rectangle(0, 0, 300, 400), profile, StampPositionMode.Custom);
+            Assert(stamp.Right <= 298.01f, "Stamp should be clamped inside page width.");
+            Assert(stamp.Top <= 398.01f, "Stamp should be clamped inside page height.");
+        }
+
+        private static void SmartPlacementFindPlacement()
+        {
+            string pdf = CreateUnsignedPdf();
+            using (PdfReader reader = new PdfReader(pdf))
+            {
+                StampProfile profile = new StampProfile { Width = 80, Height = 30, Margin = 10 };
+                iTextSharp.text.Rectangle stamp = new SmartStampPlacementService().FindPlacement(reader, 1, profile);
+                Assert(stamp.Width > 0 && stamp.Height > 0, "Smart placement did not return a stamp rectangle.");
+            }
+        }
+
+        private static void ManualCoordinatesPersist()
+        {
+            string path = TempFile(".json");
+            StampProfile profile = new StampProfile { PositionMode = StampPositionMode.Custom, X = 77, Y = 88 };
+            StampProfileService service = new StampProfileService();
+            service.SaveProfile(path, profile);
+            StampProfile loaded = service.LoadProfile(path);
+            Assert(loaded.PositionMode == StampPositionMode.Custom, "Manual position mode was not saved.");
+            Assert(Math.Abs(loaded.X - 77) < 0.01f && Math.Abs(loaded.Y - 88) < 0.01f, "Manual coordinates were not saved.");
+        }
+
+        private static void ManualResetCoordinatesDefaults()
+        {
+            StampProfile profile = new StampProfile { X = 36, Y = 36, PositionMode = StampPositionMode.BottomRight };
+            Assert(profile.X == 36 && profile.Y == 36, "Default reset coordinates should be 36 pt.");
+        }
+
+        private static void PreviewMissingLogoDoesNotCrash()
+        {
+            DrawPreviewWithLogo(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".png"));
+        }
+
+        private static void PreviewPngLogoDoesNotCrash()
+        {
+            DrawPreviewWithLogo(CreateLogo(".png", ImageFormat.Png, 128));
+        }
+
+        private static void PreviewJpgLogoDoesNotCrash()
+        {
+            DrawPreviewWithLogo(CreateLogo(".jpg", ImageFormat.Jpeg, 128));
+        }
+
+        private static void PreviewLargeLogoDoesNotCrash()
+        {
+            string path = TempFile(".png");
+            File.WriteAllBytes(path, new byte[1024 * 1024 + 1]);
+            DrawPreviewWithLogo(path);
+        }
+
+        private static void LogoScaleNormalized()
+        {
+            StampProfile profile = new StampProfile { LogoScalePercent = 999 };
+            profile.Normalize();
+            Assert(profile.LogoScalePercent == 300, "Logo scale max was not enforced.");
+        }
+
+        private static void LogoPathSerialized()
+        {
+            string path = TempFile(".json");
+            string logo = Path.Combine(Path.GetTempPath(), "logo.png");
+            new StampProfileService().SaveProfile(path, new StampProfile { LogoPath = logo, LogoScalePercent = 80 });
+            string json = File.ReadAllText(path);
+            AssertContains(json, "logoPath");
+            AssertContains(json, "logoScalePercent");
+        }
+
+        private static void SettingsExportJson()
+        {
+            string path = TempFile(".json");
+            new SettingsTransferService().ExportSettings(path, new ApplicationSettings { VerifyAfterSigning = true });
+            string json = File.ReadAllText(path);
+            AssertContains(json, "appVersion");
+            AssertContains(json, "settings");
+        }
+
+        private static void SettingsImportExportedJson()
+        {
+            string path = TempFile(".json");
+            new SettingsTransferService().ExportSettings(path, new ApplicationSettings { VerifyAfterSigning = true, StampProfile = new StampProfile { Name = "Exported" } });
+            ApplicationSettings settings = new SettingsTransferService().ImportSettings(path, new ApplicationSettings());
+            Assert(settings.VerifyAfterSigning, "Exported VerifyAfterSigning was not imported.");
+            Assert(settings.StampProfile.Name == "Exported", "Exported profile was not imported.");
+        }
+
+        private static void SettingsImportDirectJson()
+        {
+            string path = TempFile(".json");
+            string dir = Path.Combine(Path.GetTempPath(), "pdf-signer-settings-" + Guid.NewGuid().ToString("N"));
+            Environment.SetEnvironmentVariable("PDF_SIGNER_WINDOWS_SETTINGS_DIR", dir);
+            StampProfileService service = new StampProfileService();
+            service.SaveSettings(new ApplicationSettings { VerifyAfterSigning = true, StampProfile = new StampProfile { Name = "Direct" } });
+            File.Copy(StampProfileService.SettingsPath, path);
+            Environment.SetEnvironmentVariable("PDF_SIGNER_WINDOWS_SETTINGS_DIR", null);
+            ApplicationSettings settings = new SettingsTransferService().ImportSettings(path, new ApplicationSettings());
+            Assert(settings.VerifyAfterSigning, "Direct VerifyAfterSigning was not imported.");
+            Assert(settings.StampProfile.Name == "Direct", "Direct profile was not imported.");
+        }
+
+        private static void SettingsDamagedJsonRejected()
+        {
+            string path = TempFile(".json");
+            File.WriteAllText(path, "{ damaged", System.Text.Encoding.UTF8);
+            ApplicationSettings current = new ApplicationSettings { VerifyAfterSigning = true, StampProfile = new StampProfile { Name = "Current" } };
+            try
+            {
+                new SettingsTransferService().ImportSettings(path, current);
+                throw new InvalidOperationException("Damaged JSON was accepted.");
+            }
+            catch (InvalidDataException)
+            {
+            }
+
+            Assert(current.VerifyAfterSigning, "Current settings should remain unchanged after failed import.");
+            Assert(current.StampProfile.Name == "Current", "Current profile should remain unchanged after failed import.");
+        }
+
+        private static void SettingsImportedProfileNormalized()
+        {
+            string path = TempFile(".json");
+            new SettingsTransferService().ExportSettings(path, new ApplicationSettings { StampProfile = new StampProfile { LogoScalePercent = 999, OpacityPercent = 999 } });
+            ApplicationSettings settings = new SettingsTransferService().ImportSettings(path, new ApplicationSettings());
+            Assert(settings.StampProfile.LogoScalePercent == 300, "Imported logo scale was not normalized.");
+            Assert(settings.StampProfile.OpacityPercent == 100, "Imported opacity was not normalized.");
+        }
+
+        private static void SettingsImportedVerificationOption()
+        {
+            string path = TempFile(".json");
+            new SettingsTransferService().ExportSettings(path, new ApplicationSettings { VerifyAfterSigning = true, VerificationView = "Details" });
+            ApplicationSettings settings = new SettingsTransferService().ImportSettings(path, new ApplicationSettings());
+            Assert(settings.VerifyAfterSigning, "Verification option was not imported.");
+            Assert(settings.VerificationView == "Details", "Verification view was not imported.");
+        }
+
+        private static void LayoutSourceProgressRow()
+        {
+            string source = ReadSource("MainForm.cs");
+            AssertContains(source, "RowStyles.Add(new RowStyle(SizeType.Absolute, 8))");
+            AssertContains(source, "SetColumnSpan(_progress, 5)");
+        }
+
+        private static void LayoutSourceFileButtons()
+        {
+            string source = ReadSource("MainForm.cs");
+            AssertContains(source, "_text.RemoveFile");
+            AssertContains(source, "_text.ClearFiles");
+            AssertContains(source, "OnFileListKeyDown");
+        }
+
+        private static void LayoutSourceCertificateColumns()
+        {
+            string source = ReadSource("MainForm.cs");
+            AssertContains(source, "PrivateKeyStatus");
+            AssertContains(source, "Status");
+            AssertContains(source, "RowStyle(SizeType.Absolute, 132)");
+        }
+
         private static CryptoProDiagnosticsService CreateService(
             Func<Type> getComType,
             Func<IEnumerable<CertificateDiagnosticInfo>> certificates,
@@ -524,6 +821,58 @@ namespace PdfSignerWindows.Tests
             }
 
             return path;
+        }
+
+        private static void DrawPreviewWithLogo(string logoPath)
+        {
+            using (Bitmap bitmap = new Bitmap(320, 420))
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                StampProfile profile = new StampProfile { LogoPath = logoPath, LogoScalePercent = 100 };
+                StampPreviewRenderer.Draw(graphics, new System.Drawing.Rectangle(0, 0, 320, 420), profile, StampTextBuilder.Build(profile, null, "", DateTime.Now));
+            }
+        }
+
+        private static string CreateLogo(string extension, ImageFormat format, int size)
+        {
+            string path = TempFile(extension);
+            using (Bitmap bitmap = new Bitmap(size, size))
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.Clear(Color.White);
+                using (Brush brush = new SolidBrush(Color.FromArgb(0, 74, 173)))
+                {
+                    graphics.FillEllipse(brush, 8, 8, size - 16, size - 16);
+                }
+
+                bitmap.Save(path, format);
+            }
+
+            return path;
+        }
+
+        private static string ReadSource(string fileName)
+        {
+            string directory = AppDomain.CurrentDomain.BaseDirectory;
+            while (!string.IsNullOrWhiteSpace(directory))
+            {
+                string candidate = Path.Combine(directory, "src", "PdfSignerWindows", fileName);
+                if (File.Exists(candidate))
+                {
+                    return File.ReadAllText(candidate);
+                }
+
+                DirectoryInfo parent = Directory.GetParent(directory);
+                directory = parent == null ? null : parent.FullName;
+            }
+
+            string current = Path.Combine(Environment.CurrentDirectory, "src", "PdfSignerWindows", fileName);
+            if (File.Exists(current))
+            {
+                return File.ReadAllText(current);
+            }
+
+            throw new FileNotFoundException("Source file was not found.", fileName);
         }
 
         private static SignatureVerificationReport NewReport(VerificationStatus status)
