@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.1
+
+- Increased the certificate selection area in the main window so several certificates remain visible.
+- Localized certificate grid headers and status values instead of hard-coded Russian-only strings.
+- Added current copyright owner and contact email to application metadata and the About dialog.
+- Fixed package metadata publisher name for the NSIS installer.
+
 ## v0.8.0-ui-polish-smart-placement
 
 - Updated the main window layout: larger PDF list, compact certificate grid, thin full-width progress row, evenly distributed action buttons.

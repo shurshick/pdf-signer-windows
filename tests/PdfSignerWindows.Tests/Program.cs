@@ -98,7 +98,8 @@ namespace PdfSignerWindows.Tests
             Run("settings: imported verification option", SettingsImportedVerificationOption);
             Run("layout: progress is thin full width row", LayoutSourceProgressRow);
             Run("layout: PDF list has remove and clear buttons", LayoutSourceFileButtons);
-            Run("layout: certificate grid shows compact status columns", LayoutSourceCertificateColumns);
+            Run("layout: certificate grid is readable", LayoutSourceCertificateColumns);
+            Run("about: copyright and contact are current", AboutCopyrightAndContact);
 
             if (_failures > 0)
             {
@@ -738,7 +739,18 @@ namespace PdfSignerWindows.Tests
             string source = ReadSource("MainForm.cs");
             AssertContains(source, "PrivateKeyStatus");
             AssertContains(source, "Status");
-            AssertContains(source, "RowStyle(SizeType.Absolute, 132)");
+            AssertContains(source, "RowStyle(SizeType.Absolute, 184)");
+            AssertContains(source, "MinimumWidth = 220");
+            AssertContains(source, "ScrollBars.Both");
+        }
+
+        private static void AboutCopyrightAndContact()
+        {
+            string about = ReadSource("AboutForm.cs");
+            string project = ReadSource("PdfSignerWindows.csproj");
+            AssertContains(about, "shurshick@bk.ru");
+            AssertContains(project, "Александр Коваленко");
+            AssertContains(project, "0.8.1");
         }
 
         private static CryptoProDiagnosticsService CreateService(

@@ -12,6 +12,7 @@ namespace PdfSignerWindows
     public sealed class AboutForm : Form
     {
         private const string ProjectUrl = "https://github.com/shurshick/pdf-signer-windows";
+        private const string ContactEmail = "shurshick@bk.ru";
 
         private readonly Localization _text;
         private readonly UpdateService _updateService = new UpdateService();
@@ -31,14 +32,15 @@ namespace PdfSignerWindows
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(430, 245);
+            ClientSize = new Size(430, 275);
 
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.Dock = DockStyle.Fill;
             layout.Padding = new Padding(16);
             layout.ColumnCount = 1;
-            layout.RowCount = 7;
+            layout.RowCount = 8;
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
@@ -56,25 +58,26 @@ namespace PdfSignerWindows
 
             layout.Controls.Add(CreateLabel(_text.VersionLabel + ": " + _updateService.GetCurrentVersionText()), 0, 1);
             layout.Controls.Add(CreateLabel(GetCopyrightText()), 0, 2);
+            layout.Controls.Add(CreateLabel(_text.ContactLabel + ": " + ContactEmail), 0, 3);
 
             LinkLabel projectLink = new LinkLabel();
             projectLink.Dock = DockStyle.Fill;
             projectLink.Text = ProjectUrl;
             projectLink.TextAlign = ContentAlignment.MiddleLeft;
             projectLink.LinkClicked += delegate { OpenUrl(ProjectUrl); };
-            layout.Controls.Add(projectLink, 0, 3);
+            layout.Controls.Add(projectLink, 0, 4);
 
             _checkUpdatesButton = new Button();
             _checkUpdatesButton.Text = _text.CheckUpdates;
             _checkUpdatesButton.Width = 170;
             _checkUpdatesButton.Height = 28;
             _checkUpdatesButton.Click += async delegate { await CheckUpdates(); };
-            layout.Controls.Add(_checkUpdatesButton, 0, 4);
+            layout.Controls.Add(_checkUpdatesButton, 0, 5);
 
             _status = new Label();
             _status.Dock = DockStyle.Fill;
             _status.TextAlign = ContentAlignment.TopLeft;
-            layout.Controls.Add(_status, 0, 5);
+            layout.Controls.Add(_status, 0, 6);
 
             FlowLayoutPanel bottom = new FlowLayoutPanel();
             bottom.Dock = DockStyle.Fill;
@@ -85,7 +88,7 @@ namespace PdfSignerWindows
             close.DialogResult = DialogResult.OK;
             close.Width = 90;
             bottom.Controls.Add(close);
-            layout.Controls.Add(bottom, 0, 6);
+            layout.Controls.Add(bottom, 0, 7);
 
             AcceptButton = close;
         }
@@ -147,7 +150,7 @@ namespace PdfSignerWindows
                 return ((AssemblyCopyrightAttribute)attributes[0]).Copyright;
             }
 
-            return "Copyright (c) 2026 shurshick";
+            return "Copyright (c) 2026 Александр Коваленко";
         }
 
         private static void OpenUrl(string url)

@@ -12,11 +12,11 @@
     <AssemblyTitle>PDF Signer Windows</AssemblyTitle>
     <AssemblyProduct>PDF Signer Windows</AssemblyProduct>
     <AssemblyDescription>Desktop PDF signing and visible stamp tool for Windows with CryptoPro CSP</AssemblyDescription>
-    <Company>shurshick</Company>
-    <Authors>shurshick</Authors>
-    <Version>0.8.0</Version>
-    <FileVersion>0.8.0.0</FileVersion>
-    <Copyright>Copyright (c) 2026 shurshick</Copyright>
+    <Company>Александр Коваленко</Company>
+    <Authors>Александр Коваленко &lt;shurshick@bk.ru&gt;</Authors>
+    <Version>0.8.1</Version>
+    <FileVersion>0.8.1.0</FileVersion>
+    <Copyright>Copyright (c) 2026 Александр Коваленко</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

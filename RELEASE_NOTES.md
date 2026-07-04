@@ -1,5 +1,23 @@
 # Release Notes
 
+## v0.8.1
+
+Maintenance release after the v0.8.0 UI polish prerelease.
+
+### Changed
+
+- The certificate selection area is taller and easier to read.
+- Certificate grid headers and status values now follow the selected UI language.
+- The About dialog now shows the current copyright owner and contact email.
+- Application and installer metadata now use the current publisher name.
+
+### Compatibility
+
+- Still targets .NET Framework 4.8.
+- Keeps Windows 7 SP1, 8.1, 10, and 11 support.
+- Keeps WinForms, CryptoPro CAdESCOM, iTextSharp 5, and NSIS.
+- Does not change the PDF/CAdES signing flow.
+
 ## v0.8.0-ui-polish-smart-placement
 
 Prerelease focused on UI polish, smarter stamp placement, stamp logos, and settings transfer.

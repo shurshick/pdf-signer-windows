@@ -17,6 +17,17 @@ namespace PdfSignerWindows.Services
         public string RemoveFile { get { return _ru ? "Убрать" : "Remove"; } }
         public string ClearFiles { get { return _ru ? "Очистить" : "Clear"; } }
         public string Certificates { get { return _ru ? "Сертификаты" : "Certificates"; } }
+        public string CertificateOwner { get { return _ru ? "Владелец" : "Owner"; } }
+        public string CertificateOrganization { get { return _ru ? "Организация" : "Organization"; } }
+        public string CertificateValidTo { get { return _ru ? "Срок" : "Valid to"; } }
+        public string CertificatePrivateKey { get { return _ru ? "Ключ" : "Key"; } }
+        public string CertificateStatus { get { return _ru ? "Статус" : "Status"; } }
+        public string PrivateKeyPresent { get { return _ru ? "Есть" : "Yes"; } }
+        public string PrivateKeyMissing { get { return _ru ? "Нет" : "No"; } }
+        public string CertificateExpired { get { return _ru ? "Просрочен" : "Expired"; } }
+        public string CertificateNotYetValid { get { return _ru ? "Еще не действует" : "Not yet valid"; } }
+        public string CertificateNoPrivateKey { get { return _ru ? "Нет закрытого ключа" : "No private key"; } }
+        public string CertificateReady { get { return _ru ? "Готов" : "Ready"; } }
         public string Refresh { get { return _ru ? "Обновить" : "Refresh"; } }
         public string OutputFolder { get { return _ru ? "Папка результата" : "Output folder"; } }
         public string Browse { get { return _ru ? "Выбрать" : "Browse"; } }
@@ -35,6 +46,7 @@ namespace PdfSignerWindows.Services
         public string DiagnosticsRunning { get { return _ru ? "Диагностика выполняется..." : "Diagnostics are running..."; } }
         public string AboutTitle { get { return _ru ? "О приложении" : "About"; } }
         public string VersionLabel { get { return _ru ? "Версия" : "Version"; } }
+        public string ContactLabel { get { return _ru ? "Контакт" : "Contact"; } }
         public string CheckUpdates { get { return _ru ? "Проверить обновление" : "Check for updates"; } }
         public string CheckingUpdates { get { return _ru ? "Проверка обновлений..." : "Checking for updates..."; } }
         public string NoUpdates { get { return _ru ? "Установлена последняя версия." : "You are using the latest version."; } }

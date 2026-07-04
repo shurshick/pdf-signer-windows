@@ -65,6 +65,12 @@ tests\PdfSignerWindows.Tests\bin\Release\net48\PdfSignerWindows.Tests.exe
 
 ZIP должен содержать основной EXE, `.config`, `itextsharp.dll` и `BouncyCastle.Cryptography.dll`.
 
+## Автор
+
+Copyright (c) 2026 Александр Коваленко.
+
+Контакт: `shurshick@bk.ru`
+
 ---
 
 Desktop PDF signing and visible stamp tool for Windows 7 SP1, 8.1, 10, and 11 with CryptoPro CSP/CAdESCOM.

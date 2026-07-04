@@ -51,7 +51,7 @@ namespace PdfSignerWindows
         private void InitializeComponent()
         {
             Text = _text.AppTitle;
-            MinimumSize = new Size(820, 660);
+            MinimumSize = new Size(860, 700);
             StartPosition = FormStartPosition.CenterScreen;
             AllowDrop = true;
             DragEnter += OnDragEnter;
@@ -69,8 +69,8 @@ namespace PdfSignerWindows
             root.Padding = new Padding(12);
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 224));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 184));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 216));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             Controls.Add(root);
@@ -173,12 +173,12 @@ namespace PdfSignerWindows
             _certificateGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _certificateGrid.DataSource = _certificateRows;
             _certificateGrid.RowTemplate.Height = 26;
-            _certificateGrid.ScrollBars = ScrollBars.Vertical;
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Владелец", DataPropertyName = "Name", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Организация", DataPropertyName = "Organization", Width = 150 });
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Срок", DataPropertyName = "ValidTo", Width = 110 });
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Ключ", DataPropertyName = "PrivateKeyStatus", Width = 90 });
-            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Статус", DataPropertyName = "Status", Width = 140 });
+            _certificateGrid.ScrollBars = ScrollBars.Both;
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = _text.CertificateOwner, DataPropertyName = "Name", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 220 });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = _text.CertificateOrganization, DataPropertyName = "Organization", Width = 150 });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = _text.CertificateValidTo, DataPropertyName = "ValidTo", Width = 110 });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = _text.CertificatePrivateKey, DataPropertyName = "PrivateKeyStatus", Width = 80 });
+            _certificateGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = _text.CertificateStatus, DataPropertyName = "Status", Width = 150 });
             layout.Controls.Add(_certificateGrid, 0, 0);
 
             FlowLayoutPanel buttons = new FlowLayoutPanel();
@@ -477,7 +477,7 @@ namespace PdfSignerWindows
 
             foreach (CertificateInfo certificate in _certificateService.LoadSigningCertificates())
             {
-                _certificateRows.Add(new CertificateRow(certificate));
+                _certificateRows.Add(new CertificateRow(certificate, _text));
             }
 
             _status.Text = _cadesSigner.IsAvailable() ? _text.Ready : _text.CryptoProUnavailable;
@@ -748,7 +748,7 @@ namespace PdfSignerWindows
 
         private sealed class CertificateRow
         {
-            public CertificateRow(CertificateInfo certificate)
+            public CertificateRow(CertificateInfo certificate, Localization text)
             {
                 Certificate = certificate;
                 Name = certificate.DisplayName;
@@ -756,22 +756,22 @@ namespace PdfSignerWindows
                 Store = certificate.StoreName;
                 ValidTo = certificate.NotAfter.ToString("yyyy-MM-dd");
                 Thumbprint = certificate.Thumbprint;
-                PrivateKeyStatus = certificate.HasPrivateKey ? "Есть" : "Нет";
+                PrivateKeyStatus = certificate.HasPrivateKey ? text.PrivateKeyPresent : text.PrivateKeyMissing;
                 if (certificate.NotAfter < DateTime.Now)
                 {
-                    Status = "Просрочен";
+                    Status = text.CertificateExpired;
                 }
                 else if (certificate.NotBefore > DateTime.Now)
                 {
-                    Status = "Еще не действует";
+                    Status = text.CertificateNotYetValid;
                 }
                 else if (!certificate.HasPrivateKey)
                 {
-                    Status = "Нет закрытого ключа";
+                    Status = text.CertificateNoPrivateKey;
                 }
                 else
                 {
-                    Status = "Готов";
+                    Status = text.CertificateReady;
                 }
             }
 

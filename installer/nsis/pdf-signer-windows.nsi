@@ -2,11 +2,11 @@ Unicode true
 RequestExecutionLevel user
 
 !ifndef VERSION
-  !define VERSION "0.1.0"
+  !define VERSION "0.8.1"
 !endif
 
 !define APP_NAME "PDF Signer Windows"
-!define COMPANY "shurshick"
+!define COMPANY "Alexander Kovalenko"
 !define APP_EXE "PdfSignerWindows.exe"
 !define SOURCE_DIR "..\..\artifacts\portable"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
