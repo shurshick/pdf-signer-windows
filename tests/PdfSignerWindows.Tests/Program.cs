@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using Forms = System.Windows.Forms;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
@@ -20,8 +23,17 @@ namespace PdfSignerWindows.Tests
     {
         private static int _failures;
 
+        [STAThread]
         private static int Main()
         {
+            Thread.CurrentThread.CurrentUICulture = new CultureInfo("ru-RU");
+            Run("editor: profile and preview", EditorPreview);
+            Run("verification: overlapping PDF ranges", OverlappingRanges);
+            Run("verification: absent original", MissingOriginal);
+            Run("signing: PDF/SIG and cancellation", SigningRoundTrip);
+            Run("verification: CMS trailing zero", TrailingZero);
+            Run("profiles: custom dimensions", CustomDimensions);
+            Run("settings: unrelated JSON", RejectUnrelatedJson);
             Run("diagnostics: missing CAdESCOM", MissingCadesCom);
             Run("diagnostics: no certificates", NoCertificates);
             Run("diagnostics: expired certificate", ExpiredCertificate);
@@ -212,6 +224,7 @@ namespace PdfSignerWindows.Tests
         {
             string sig = TempFile(".sig");
             File.WriteAllBytes(sig, new byte[] { 9, 9, 9 });
+            File.Copy(CreateUnsignedPdf(), Path.ChangeExtension(sig, ".pdf"));
             SignatureVerificationService service = new SignatureVerificationService(new MockCadesVerifier(VerificationStatus.INVALID));
             SignatureVerificationReport report = service.Verify(sig);
             Assert(report.Status == VerificationStatus.INVALID, "Expected INVALID signature.");
@@ -239,6 +252,7 @@ namespace PdfSignerWindows.Tests
         {
             string sig = TempFile(".p7s");
             File.WriteAllBytes(sig, new byte[] { 1 });
+            File.Copy(CreateUnsignedPdf(), Path.ChangeExtension(sig, ".pdf"));
             SignatureVerificationReport report = new SignatureVerificationService(new MockCadesVerifier(VerificationStatus.WARNING, true)).Verify(sig);
             Assert(report.Status == VerificationStatus.WARNING, "Invalid certificate details should warn.");
             Assert(report.Warnings.Count > 0, "Expected certificate warning.");
@@ -736,12 +750,164 @@ namespace PdfSignerWindows.Tests
 
         private static void LayoutSourceCertificateColumns()
         {
-            string source = ReadSource("MainForm.cs");
-            AssertContains(source, "PrivateKeyStatus");
-            AssertContains(source, "Status");
-            AssertContains(source, "RowStyle(SizeType.Absolute, 184)");
-            AssertContains(source, "MinimumWidth = 220");
-            AssertContains(source, "ScrollBars.Both");
+            using (var form = new MainForm())
+            {
+                form.Size = form.MinimumSize;
+                form.Show();
+                var root = (Forms.TableLayoutPanel)form.Controls[0];
+                var grid = (Forms.DataGridView)root.GetControlFromPosition(0, 3);
+                Assert(grid.Columns.Count >= 5 && grid.Columns[0].Width >= 220, "Certificate columns clipped");
+                Assert(grid.ClientSize.Height >= grid.ColumnHeadersHeight + 3 * grid.RowTemplate.Height
+                    + Forms.SystemInformation.HorizontalScrollBarHeight, "Too few certificate rows");
+                int height = grid.Height;
+                form.Height += 120;
+                Assert(grid.Height > height, "Certificate grid should grow");
+                var check = (Forms.CheckBox)typeof(MainForm).GetField("_saveNextToSource", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+                var folder = (Forms.TextBox)typeof(MainForm).GetField("_outputFolder", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+                check.Checked = true;
+                Assert(!folder.Enabled, "Ignored path still editable");
+                check.Checked = false;
+                Assert(folder.Enabled, "Path not restored");
+            }
+        }
+
+        private static void EditorPreview()
+        {
+            var profile = new StampProfile();
+            using (var editor = new StampEditorForm(new Localization(), profile, TestCertificate(), "Example"))
+            {
+                editor.Show();
+                var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var combo = (Forms.ComboBox)editor.GetType().GetField("_sizeMode", flags).GetValue(editor);
+                combo.SelectedIndex = 3;
+                var width = (Forms.NumericUpDown)editor.GetType().GetField("_width", flags).GetValue(editor);
+                width.Value = 104;
+                Assert(editor.Profile.WidthMm == 104 && profile.WidthMm == 90, "Editor mutated original or ignored size");
+                string path = TempFile(".json");
+                new StampProfileService().SaveProfile(path, editor.Profile);
+                Assert(!File.ReadAllText(path).Contains(TestCertificate().Thumbprint), "Certificate persisted");
+                Assert((string)editor.GetType().GetField("_reasonText", flags).GetValue(editor) == "Example", "Missing reason");
+            }
+        }
+
+        private static void OverlappingRanges()
+        {
+            string path = CreateUnsignedPdf();
+            var dictionary = new PdfDictionary();
+            dictionary.Put(PdfName.BYTERANGE, new PdfArray(new int[] { 0, 20, 10, 5 }));
+            var method = typeof(SignatureVerificationService).GetMethod("ExtractSignedContent", BindingFlags.Static | BindingFlags.NonPublic);
+            try { method.Invoke(null, new object[] { path, dictionary }); }
+            catch (TargetInvocationException ex) when (ex.InnerException is InvalidDataException) { return; }
+            throw new Exception("Invalid PDF ranges were accepted");
+        }
+
+        private static void MissingOriginal()
+        {
+            string sig = TempFile(".sig");
+            File.WriteAllBytes(sig, new byte[] { 1 });
+            var report = new SignatureVerificationService().Verify(sig);
+            Assert(report.Status == VerificationStatus.WARNING && !report.SignatureContainerValid, "Missing PDF incorrectly classified");
+        }
+
+        private static void CustomDimensions()
+        {
+            var profile = new StampProfile { SizeMode = StampSizeMode.Custom, WidthMm = 106, HeightMm = 39 };
+            profile.Normalize();
+            Assert(profile.WidthMm == 106 && profile.HeightMm == 39, "Template overrode size");
+            profile.FontSize = float.MaxValue;
+            profile.SpecificPage = int.MaxValue;
+            profile.Normalize();
+            Assert(profile.FontSize <= 16 && profile.SpecificPage <= 999, "Editor limits");
+        }
+
+        private static void RejectUnrelatedJson()
+        {
+            var path = TempFile(".json");
+            File.WriteAllText(path, "{}");
+            try { new SettingsTransferService().ImportSettings(path, new ApplicationSettings()); }
+            catch (InvalidDataException) { return; }
+            throw new Exception("Unrelated JSON accepted");
+        }
+
+        private static void TrailingZero()
+        {
+            var dictionary = new PdfDictionary();
+            dictionary.Put(PdfName.CONTENTS, new PdfString(new byte[] { 48, 3, 2, 1, 0, 0, 0 }));
+            var method = typeof(SignatureVerificationService).GetMethod("ExtractSignatureBytes", BindingFlags.Static | BindingFlags.NonPublic);
+            var result = (byte[])method.Invoke(null, new object[] { dictionary });
+            Assert(result.Length == 5 && result[4] == 0, "Signature truncated");
+        }
+
+        private sealed class TestSigner : CadesComSigner
+        {
+            public bool Cancel;
+
+            public override byte[] SignDetached(Stream content, CertificateInfo selected)
+            {
+                if (Cancel) throw new OperationCanceledException();
+                using (var data = new MemoryStream())
+                {
+                    content.CopyTo(data);
+                    var cms = new SignedCms(new ContentInfo(data.ToArray()), true);
+                    cms.ComputeSignature(new CmsSigner(selected.Certificate), true);
+                    return cms.Encode();
+                }
+            }
+        }
+
+        private static void SigningRoundTrip()
+        {
+            var dir = CreateTempLogDir();
+            string input = CreateUnsignedPdf();
+            var signer = new TestSigner { Cancel = true };
+            var service = new PdfSigningService(signer);
+            using (var key = RSA.Create(2048))
+            using (var cert = new CertificateRequest("CN=Test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+                .CreateSelfSigned(DateTimeOffset.Now.AddMinutes(-1), DateTimeOffset.Now.AddHours(1)))
+            {
+                var info = new CertificateInfo(cert, StoreLocation.CurrentUser);
+                foreach (bool detached in new[] { true, false })
+                {
+                    try { service.SignPdf(input, dir, info, "Test", detached, false); }
+                    catch (OperationCanceledException) { }
+                    Assert(Directory.GetFiles(dir).Length == 0, "Cancelled signing left output");
+                }
+                signer.Cancel = false;
+                string old = Path.Combine(dir, Path.GetFileNameWithoutExtension(input) + "-signed.sig");
+                File.WriteAllText(old, "old");
+                string pdf = service.SignPdf(input, dir, info, "Test", true, false);
+                Assert(File.ReadAllText(old) == "old" && pdf.EndsWith("-2.pdf"), "Pair collision");
+                var cms = new SignedCms(new ContentInfo(File.ReadAllBytes(pdf)), true);
+                cms.Decode(File.ReadAllBytes(Path.ChangeExtension(pdf, ".sig")));
+                cms.CheckSignature(true);
+                using (var reader = new PdfReader(pdf))
+                    Assert(reader.AcroFields.GetSignatureNames().Count == 0, "Unexpected embedded signature");
+                var report = new PostSigningVerificationService(new SignatureVerificationService(
+                    new MockCadesVerifier(VerificationStatus.VALID))).VerifyCreatedSignature(pdf, true);
+                Assert(report.Format == "SIG" && report.Status == VerificationStatus.VALID, "Wrong verification file");
+
+                string embedded = service.SignPdf(input, dir, info, "Test", false, false);
+                using (var reader = new PdfReader(embedded))
+                {
+                    var fields = reader.AcroFields;
+                    string name = fields.GetSignatureNames()[0];
+                    Assert(fields.SignatureCoversWholeDocument(name), "Partial embedded signature");
+                    var dict = fields.GetSignatureDictionary(name);
+                    var range = dict.GetAsArray(PdfName.BYTERANGE).AsLongArray();
+                    var bytes = File.ReadAllBytes(embedded);
+                    var signed = new byte[range[1] + range[3]];
+                    Array.Copy(bytes, signed, range[1]);
+                    Array.Copy(bytes, range[2], signed, range[1], range[3]);
+                    cms = new SignedCms(new ContentInfo(signed), true);
+                    cms.Decode(dict.GetAsString(PdfName.CONTENTS).GetOriginalBytes());
+                    cms.CheckSignature(true);
+                }
+                string twice = service.SignPdf(embedded, dir, info, "Test", false, false);
+                var multi = new SignatureVerificationService().Verify(twice);
+                AssertContains(multi.StatusDescription, "#1 ");
+                AssertContains(multi.StatusDescription, "#2 ");
+                Assert(multi.Status != VerificationStatus.VALID, "Self-signed certificate was trusted");
+            }
         }
 
         private static void AboutCopyrightAndContact()
@@ -750,7 +916,7 @@ namespace PdfSignerWindows.Tests
             string project = ReadSource("PdfSignerWindows.csproj");
             AssertContains(about, "shurshick@bk.ru");
             AssertContains(project, "Александр Коваленко");
-            AssertContains(project, "0.8.1");
+            AssertContains(project, "<Version>0.9.0</Version>");
         }
 
         private static CryptoProDiagnosticsService CreateService(

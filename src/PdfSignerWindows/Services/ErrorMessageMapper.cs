@@ -21,7 +21,7 @@ namespace PdfSignerWindows.Services
 
             if (ex is UnauthorizedAccessException || ex is SecurityException)
             {
-                return "Access to the private key was denied. Check key permissions, token access, and PIN entry.";
+                return "Access denied. Check file, folder or key permissions.";
             }
 
             if (ex is CryptographicException)
@@ -34,7 +34,7 @@ namespace PdfSignerWindows.Services
                 return MapInvalidOperation(message);
             }
 
-            if (ex is InvalidPdfException || message.IndexOf("PDF", StringComparison.OrdinalIgnoreCase) >= 0 && ex is IOException)
+            if (ex is InvalidPdfException)
             {
                 return "Could not read the PDF file. Check that the file is not damaged, encrypted, or locked by another application.";
             }
@@ -122,7 +122,7 @@ namespace PdfSignerWindows.Services
                 return "The PIN/password was rejected or the PIN dialog was cancelled.";
             }
 
-            return "CryptoPro/CAdESCOM COM error: " + message + " (HRESULT 0x" + code.ToString("X8") + ")";
+            return "CryptoPro/CAdESCOM COM error (HRESULT 0x" + code.ToString("X8") + ")";
         }
 
         private static string MapCryptoMessage(string message, int hresult)

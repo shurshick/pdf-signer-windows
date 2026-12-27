@@ -8,6 +8,12 @@ namespace PdfSignerWindows.Services
         private const float MinWidthMm = 60f;
         private const float MinHeightMm = 20f;
 
+        internal static float LogoWidth(StampProfile profile)
+        {
+            if (string.IsNullOrWhiteSpace(profile.LogoPath) || !System.IO.File.Exists(profile.LogoPath)) return 0;
+            return Math.Min(profile.Width * 0.4f, Math.Min(38f, profile.Width * 0.2f) * profile.LogoScalePercent / 100f);
+        }
+
         public static StampValidationResult Validate(StampProfile profile, string text)
         {
             if (profile == null)
@@ -30,14 +36,14 @@ namespace PdfSignerWindows.Services
             }
 
             string source = text ?? string.Empty;
-            float innerWidthPoints = Math.Max(1f, profile.Width - 12f);
+            float innerWidthPoints = Math.Max(1f, profile.Width - 12f - (LogoWidth(profile) > 0 ? LogoWidth(profile) + 4f : 0));
             float innerHeightPoints = Math.Max(1f, profile.Height - 10f);
             int charsPerLine = Math.Max(8, (int)(innerWidthPoints / Math.Max(3.2f, result.FontSize * 0.52f)));
             string wrapped = StampTextBuilder.WrapText(source, charsPerLine);
 
             while (result.FontSize > profile.MinFontSize && !Fits(wrapped, innerHeightPoints, result.FontSize))
             {
-                result.FontSize -= 0.5f;
+                result.FontSize = Math.Max(profile.MinFontSize, result.FontSize - 0.5f);
                 charsPerLine = Math.Max(8, (int)(innerWidthPoints / Math.Max(3.2f, result.FontSize * 0.52f)));
                 wrapped = StampTextBuilder.WrapText(source, charsPerLine);
             }

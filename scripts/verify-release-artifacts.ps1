@@ -20,13 +20,10 @@ if (!(Test-Path $sums)) { throw "Missing SHA256SUMS.txt: $sums" }
 $entries = [System.IO.Compression.ZipFile]::OpenRead($portable)
 try {
   $names = @($entries.Entries | ForEach-Object { $_.FullName })
-  foreach ($required in @('PdfSignerWindows.exe', 'PdfSignerWindows.exe.config')) {
+  foreach ($required in @('PdfSignerWindows.exe', 'PdfSignerWindows.exe.config', 'itextsharp.dll', 'BouncyCastle.Cryptography.dll')) {
     if ($names -notcontains $required) { throw "Portable ZIP is missing $required" }
   }
 
-  if (-not ($names | Where-Object { $_ -like '*.dll' })) {
-    throw 'Portable ZIP does not contain required DLL files.'
-  }
 }
 finally {
   $entries.Dispose()
@@ -34,8 +31,9 @@ finally {
 
 $hashLines = Get-Content -Path $sums
 foreach ($name in @((Split-Path $portable -Leaf), (Split-Path $setup -Leaf))) {
-  if (-not ($hashLines | Where-Object { $_ -match [Regex]::Escape($name) })) {
-    throw "SHA256SUMS.txt does not contain $name"
+  $hash = (Get-FileHash -LiteralPath (Join-Path $ArtifactsDir $name) -Algorithm SHA256).Hash
+  if ($hashLines -notcontains "$hash  $name") {
+    throw "Invalid or missing SHA-256 for $name"
   }
 }
 

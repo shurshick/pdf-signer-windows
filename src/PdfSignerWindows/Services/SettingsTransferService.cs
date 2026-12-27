@@ -46,14 +46,9 @@ namespace PdfSignerWindows.Services
             }
 
             ApplicationSettings imported = ReadImportedSettings(path);
-            if (imported == null)
+            if (imported?.StampProfile == null)
             {
                 throw new InvalidDataException("Settings file does not contain application settings.");
-            }
-
-            if (imported.StampProfile == null)
-            {
-                imported.StampProfile = new StampProfile();
             }
 
             imported.StampProfile.Normalize();

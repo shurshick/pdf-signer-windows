@@ -51,7 +51,7 @@ namespace PdfSignerWindows.Services
 
                 if (ex != null)
                 {
-                    line += " | " + Sanitize(ErrorMessageMapper.ToUserMessage(ex));
+                    line += " | " + ex.GetType().Name + " 0x" + ex.HResult.ToString("X8");
                 }
 
                 lock (SyncRoot)
@@ -71,7 +71,7 @@ namespace PdfSignerWindows.Services
                 return string.Empty;
             }
 
-            string sanitized = value;
+            string sanitized = value.Replace('\r', ' ').Replace('\n', ' ');
             sanitized = Regex.Replace(sanitized, "(pin|password|пароль|пин)\\s*[:=]\\s*\\S+", "$1=<redacted>", RegexOptions.IgnoreCase);
             sanitized = Regex.Replace(sanitized, "-----BEGIN [^-]+-----.*?-----END [^-]+-----", "<redacted-certificate>", RegexOptions.Singleline);
             return sanitized;

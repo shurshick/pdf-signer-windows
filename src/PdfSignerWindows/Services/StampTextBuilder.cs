@@ -28,14 +28,21 @@ namespace PdfSignerWindows.Services
 
             List<string> lines = new List<string>();
             lines.Add("Документ подписан электронной подписью");
-            lines.Add("Сертификат: " + CertificateSerial(certificate));
-            lines.Add("Владелец: " + OwnerName(certificate));
+            if (profile.TemplateName != StampTemplateName.Custom || profile.IncludeSerialNumber) lines.Add("Сертификат: " + CertificateSerial(certificate));
+            if (profile.TemplateName != StampTemplateName.Custom || profile.IncludeOwner) lines.Add("Владелец: " + OwnerName(certificate));
             lines.Add("Действителен: с " + DateOnly(certificate == null ? (DateTime?)null : certificate.NotBefore)
                 + " по " + DateOnly(certificate == null ? (DateTime?)null : certificate.NotAfter));
 
-            if (hasTrustedTimestamp || profile.IncludeSigningDateTime)
+            if (hasTrustedTimestamp)
             {
                 lines.Add("Подписано: " + signDate.ToString("dd.MM.yyyy HH:mm:ss"));
+            }
+
+            else if (profile.IncludeDate || profile.IncludeTime)
+            {
+                string format = profile.IncludeDate && profile.IncludeTime ? "dd.MM.yyyy HH:mm:ss"
+                    : profile.IncludeDate ? "dd.MM.yyyy" : "HH:mm:ss";
+                lines.Add("Местное время: " + signDate.ToString(format));
             }
 
             if (profile.IncludeOrganization)
@@ -111,7 +118,7 @@ namespace PdfSignerWindows.Services
             value = value.Replace("{OwnerFullName}", OwnerName(certificate));
             value = value.Replace("{ValidFrom}", DateOnly(certificate == null ? (DateTime?)null : certificate.NotBefore));
             value = value.Replace("{ValidTo}", DateOnly(certificate == null ? (DateTime?)null : certificate.NotAfter));
-            value = value.Replace("{SigningDateTime}", hasTrustedTimestamp || (profile != null && profile.IncludeSigningDateTime) ? signDate.ToString("dd.MM.yyyy HH:mm:ss") : string.Empty);
+            value = value.Replace("{SigningDateTime}", hasTrustedTimestamp ? signDate.ToString("dd.MM.yyyy HH:mm:ss") : string.Empty);
             value = value.Replace("{Organization}", ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "O"));
             value = value.Replace("{Inn}", ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "ИНН"));
             value = value.Replace("{Snils}", ExtractSubjectPart(certificate == null ? string.Empty : certificate.Subject, "СНИЛС"));

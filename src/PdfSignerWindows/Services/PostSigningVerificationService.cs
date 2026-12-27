@@ -17,11 +17,12 @@ namespace PdfSignerWindows.Services
             _verifier = verifier;
         }
 
-        public SignatureVerificationReport VerifyCreatedSignature(string signedPath)
+        public SignatureVerificationReport VerifyCreatedSignature(string signedPath, bool detached = false)
         {
-            AppLogger.Info("Post-signing verification started: " + Path.GetFileName(signedPath));
+            if (detached) signedPath = Path.ChangeExtension(signedPath, ".sig");
+            AppLogger.Info("Post-signing verification started");
             SignatureVerificationReport report = _verifier.Verify(signedPath);
-            AppLogger.Info("Post-signing verification completed: " + Path.GetFileName(signedPath) + " -> " + report.Status);
+            AppLogger.Info("Post-signing verification completed -> " + report.Status);
             return report;
         }
     }

@@ -4,6 +4,8 @@
 
 Это отдельный Windows-проект семейства `shurshick/pdf-signer`. Он не заменяет и не смешивается с Linux-репозиторием.
 
+[Скачать 0.9.0](https://github.com/shurshick/pdf-signer-windows/releases/tag/v0.9.0) · [Изменения / Release notes](docs/releases/v0.9.0.md) · [Проверки и ограничения](docs/WINDOWS_AUDIT.md)
+
 ## Возможности
 
 - пакетное добавление PDF, удаление выбранных файлов, очистка списка, drag & drop, Delete и Ctrl+A;

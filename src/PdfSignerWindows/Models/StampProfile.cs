@@ -96,39 +96,36 @@ namespace PdfSignerWindows.Models
 
         public void Normalize()
         {
-            if (SpecificPage < 1) SpecificPage = 1;
-            if (Margin < 0) Margin = 0;
+
             if (OpacityPercent < 0) OpacityPercent = 0;
             if (OpacityPercent > 100) OpacityPercent = 100;
-            if (MinFontSize < 6f) MinFontSize = 6f;
-            if (FontSize < MinFontSize) FontSize = MinFontSize;
 
-            if (TemplateName == 0 && SizeMode == StampSizeMode.Custom)
-            {
-                TemplateName = StampTemplateName.Custom;
-            }
 
-            if (SizeMode == StampSizeMode.Small || SizeMode == StampSizeMode.Minimal || TemplateName == StampTemplateName.GostMinimal)
+            SpecificPage = Math.Max(1, Math.Min(999, SpecificPage));
+            X = Limit(X, 0, 2000);
+            Y = Limit(Y, 0, 2000);
+            Margin = Limit(Margin, 0, 2000);
+            MinFontSize = Limit(MinFontSize, 6, 16);
+            FontSize = Limit(FontSize, MinFontSize, 16);
+
+            if (SizeMode == StampSizeMode.Small || SizeMode == StampSizeMode.Minimal)
             {
-                TemplateName = StampTemplateName.GostMinimal;
                 SizeMode = StampSizeMode.Minimal;
                 WidthMm = 70f;
                 HeightMm = 25f;
                 MinFontSize = Math.Max(6f, MinFontSize);
                 FontSize = Math.Max(MinFontSize, Math.Min(FontSize <= 0 ? 6f : FontSize, 7f));
             }
-            else if (SizeMode == StampSizeMode.Medium || SizeMode == StampSizeMode.Standard || TemplateName == StampTemplateName.GostStandard)
+            else if (SizeMode == StampSizeMode.Medium || SizeMode == StampSizeMode.Standard)
             {
-                TemplateName = StampTemplateName.GostStandard;
                 SizeMode = StampSizeMode.Standard;
                 WidthMm = 90f;
                 HeightMm = 35f;
                 MinFontSize = Math.Max(7f, MinFontSize);
                 FontSize = Math.Max(MinFontSize, FontSize <= 0 ? 7f : FontSize);
             }
-            else if (SizeMode == StampSizeMode.Large || SizeMode == StampSizeMode.Detailed || TemplateName == StampTemplateName.GostDetailed)
+            else if (SizeMode == StampSizeMode.Large || SizeMode == StampSizeMode.Detailed)
             {
-                TemplateName = StampTemplateName.GostDetailed;
                 SizeMode = StampSizeMode.Detailed;
                 WidthMm = 120f;
                 HeightMm = 45f;
@@ -137,12 +134,11 @@ namespace PdfSignerWindows.Models
             }
             else
             {
-                TemplateName = StampTemplateName.Custom;
                 SizeMode = StampSizeMode.Custom;
                 if (WidthMm <= 0 && Width > 0) WidthMm = PointsToMm(Width);
                 if (HeightMm <= 0 && Height > 0) HeightMm = PointsToMm(Height);
-                WidthMm = Math.Max(60f, WidthMm);
-                HeightMm = Math.Max(20f, HeightMm);
+                WidthMm = Limit(WidthMm, 60, 200);
+                HeightMm = Limit(HeightMm, 20, 100);
                 MinFontSize = Math.Max(6f, MinFontSize);
                 FontSize = Math.Max(MinFontSize, FontSize <= 0 ? 7f : FontSize);
             }
@@ -152,6 +148,11 @@ namespace PdfSignerWindows.Models
             if (string.IsNullOrWhiteSpace(CustomText)) CustomText = string.Empty;
             if (LogoScalePercent <= 0) LogoScalePercent = 100;
             if (LogoScalePercent > 300) LogoScalePercent = 300;
+        }
+
+        private static float Limit(float value, float min, float max)
+        {
+            return float.IsNaN(value) ? min : Math.Max(min, Math.Min(max, value));
         }
 
         public static float MmToPoints(float mm)

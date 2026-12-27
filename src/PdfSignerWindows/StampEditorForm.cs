@@ -10,9 +10,12 @@ namespace PdfSignerWindows
     public sealed class StampEditorForm : Form
     {
         private readonly Localization _text;
+        private readonly CertificateInfo _certificate;
+        private readonly string _reasonText;
         private readonly StampProfileService _profiles = new StampProfileService();
         private readonly Panel _preview = new Panel();
         private StampProfile _profile;
+        private readonly CheckBox _zoom = new CheckBox { AutoSize = true, Dock = DockStyle.Bottom };
         private ComboBox _pageMode;
         private ComboBox _positionMode;
         private ComboBox _sizeMode;
@@ -48,8 +51,12 @@ namespace PdfSignerWindows
         private bool _loadingControls;
         private bool _draggingStamp;
 
-        public StampEditorForm(Localization text, StampProfile profile)
+        public StampEditorForm(Localization text, StampProfile profile) : this(text, profile, null, text.DefaultReason) { }
+
+        public StampEditorForm(Localization text, StampProfile profile, CertificateInfo certificate, string reason)
         {
+            _certificate = certificate;
+            _reasonText = reason;
             _text = text;
             _profile = profile == null ? new StampProfile() : profile.Clone();
             _profile.Normalize();
@@ -66,14 +73,14 @@ namespace PdfSignerWindows
         {
             Text = _text.StampEditorTitle;
             StartPosition = FormStartPosition.CenterParent;
-            MinimumSize = new Size(860, 620);
+            MinimumSize = new Size(960, 690);
 
             TableLayoutPanel root = new TableLayoutPanel();
             root.Dock = DockStyle.Fill;
             root.Padding = new Padding(12);
             root.ColumnCount = 2;
             root.RowCount = 2;
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 360));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 428));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
@@ -90,6 +97,10 @@ namespace PdfSignerWindows
             _preview.MouseMove += OnPreviewMouseMove;
             _preview.MouseUp += delegate { _draggingStamp = false; };
             previewGroup.Controls.Add(_preview);
+            _zoom.Text = _text.ZoomStamp;
+            _zoom.CheckedChanged += delegate { _preview.Invalidate(); };
+            previewGroup.Controls.Add(_zoom);
+            _preview.Resize += delegate { _preview.Invalidate(); };
             root.Controls.Add(previewGroup, 1, 0);
 
             FlowLayoutPanel bottom = new FlowLayoutPanel();
@@ -114,6 +125,9 @@ namespace PdfSignerWindows
             bottom.Controls.Add(cancel);
             root.Controls.Add(bottom, 0, 1);
             root.SetColumnSpan(bottom, 2);
+            DesktopStyle.Apply(this, ok);
+            AcceptButton = ok;
+            CancelButton = cancel;
         }
 
         private Control BuildSettingsPanel()
@@ -126,20 +140,21 @@ namespace PdfSignerWindows
             layout.Dock = DockStyle.Top;
             layout.AutoSize = true;
             layout.ColumnCount = 2;
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.Controls.Add(layout);
 
-            _builtInProfiles = AddCombo(layout, _text.BuiltInProfile, new[] { "ГОСТ минимальный", "ГОСТ стандартный", "ГОСТ подробный" });
+            _builtInProfiles = AddCombo(layout, _text.BuiltInProfile, new[] { UiText.Template(StampTemplateName.GostMinimal), UiText.Template(StampTemplateName.GostStandard), UiText.Template(StampTemplateName.GostDetailed) });
             _builtInProfiles.SelectedIndexChanged += delegate { ApplyBuiltInProfile(); };
 
             Button load = AddButton(layout, _text.LoadProfile);
-            load.Click += delegate { LoadProfileFile(); };
+            load.Click += delegate { DesktopStyle.Run(this, LoadProfileFile); };
             Button save = AddButton(layout, _text.SaveProfile);
-            save.Click += delegate { SaveProfileFile(); };
+            save.Click += delegate { DesktopStyle.Run(this, SaveProfileFile); };
             Button resetPosition = AddButton(layout, _text.ResetStampPosition);
             resetPosition.Click += delegate
             {
+                _autoPlace.Checked = false;
                 _positionMode.SelectedItem = UiText.PositionMode(StampPositionMode.BottomRight);
                 _x.Value = 36;
                 _y.Value = 36;
@@ -168,6 +183,7 @@ namespace PdfSignerWindows
             _minFontSize.Increment = 0.5M;
 
             AddLabel(layout, _text.Opacity);
+            layout.RowStyles[layout.RowCount - 1].Height = 48;
             _opacity = new TrackBar();
             _opacity.Minimum = 0;
             _opacity.Maximum = 100;
@@ -189,10 +205,12 @@ namespace PdfSignerWindows
             _issuer = AddCheck(layout, _text.IncludeIssuer);
             _reason = AddCheck(layout, _text.IncludeReason);
             _signingDateTime = AddCheck(layout, _text.IncludeSigningDateTime);
+            _signingDateTime.Enabled = false;
             _customEnabled = AddCheck(layout, _text.IncludeCustomText);
 
             AddLabel(layout, _text.CustomText);
-            _customText = new TextBox();
+            layout.RowStyles[layout.RowCount - 1].Height = 82;
+            _customText = new TextBox { ScrollBars = ScrollBars.Vertical };
             _customText.Multiline = true;
             _customText.Height = 70;
             _customText.Dock = DockStyle.Fill;
@@ -200,6 +218,7 @@ namespace PdfSignerWindows
             layout.Controls.Add(_customText, 1, layout.RowCount - 1);
 
             AddLabel(layout, _text.LogoPath);
+            layout.RowStyles[layout.RowCount - 1].Height = 42;
             TableLayoutPanel logoPanel = new TableLayoutPanel();
             logoPanel.Dock = DockStyle.Fill;
             logoPanel.ColumnCount = 3;
@@ -302,6 +321,7 @@ namespace PdfSignerWindows
             _loadingControls = true;
             try
             {
+                _builtInProfiles.SelectedIndex = _builtInProfiles.Items.IndexOf(_profile.Name);
                 _templateName.SelectedItem = UiText.Template(_profile.TemplateName);
                 _pageMode.SelectedItem = UiText.PageMode(_profile.PageMode);
                 _specificPage.Value = _profile.SpecificPage;
@@ -382,7 +402,7 @@ namespace PdfSignerWindows
             }
 
             ReadProfileFromControls();
-            StampValidationResult validation = StampLayoutValidator.Validate(_profile, StampTextBuilder.Build(_profile, null, _text.DefaultReason, DateTime.Now, _profile.IncludeSigningDateTime));
+            StampValidationResult validation = StampLayoutValidator.Validate(_profile, StampTextBuilder.Build(_profile, _certificate, _reasonText, DateTime.Now));
             string logoWarning = !string.IsNullOrWhiteSpace(_profile.LogoPath) && !File.Exists(_profile.LogoPath) ? _text.LogoMissing : string.Empty;
             if (!validation.IsValid)
             {
@@ -397,6 +417,13 @@ namespace PdfSignerWindows
                 _warning.Text = logoWarning;
             }
             UpdateCoordinatesLabel();
+            _owner.Enabled = _serial.Enabled = _profile.TemplateName == StampTemplateName.Custom;
+            if (!_owner.Enabled) _owner.Checked = _serial.Checked = true;
+            _specificPage.Enabled = _profile.PageMode == StampPageMode.Specific;
+            _width.Enabled = _height.Enabled = _profile.SizeMode == StampSizeMode.Custom;
+            _width.Value = (decimal)_profile.WidthMm;
+            _height.Value = (decimal)_profile.HeightMm;
+            _x.Enabled = _y.Enabled = _profile.PositionMode == StampPositionMode.Custom && !_profile.AutoPlace;
             _preview.Invalidate();
         }
 
@@ -424,23 +451,25 @@ namespace PdfSignerWindows
 
             float xMm = StampProfile.PointsToMm(_profile.X);
             float yMm = StampProfile.PointsToMm(_profile.Y);
+            string unit = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? "мм" : "mm";
             _coordinates.Text = string.Format(
                 System.Globalization.CultureInfo.CurrentCulture,
-                "X {0:0.#} мм / {1:0.#} pt; Y {2:0.#} мм / {3:0.#} pt",
+                "X {0:0.#} {4} / {1:0.#} pt; Y {2:0.#} {4} / {3:0.#} pt",
                 xMm,
                 _profile.X,
                 yMm,
-                _profile.Y);
+                _profile.Y, unit);
         }
 
         private void RedrawPreview(Graphics graphics)
         {
-            string text = StampTextBuilder.Build(_profile, null, _text.DefaultReason, DateTime.Now, _profile.IncludeSigningDateTime);
-            StampPreviewRenderer.Draw(graphics, _preview.ClientRectangle, _profile, text);
+            string text = StampTextBuilder.Build(_profile, _certificate, _reasonText, DateTime.Now);
+            StampPreviewRenderer.Draw(graphics, _preview.ClientRectangle, _profile, text, _zoom.Checked);
         }
 
         private void ApplyBuiltInProfile()
         {
+            if (_loadingControls) return;
             string selected = Convert.ToString(_builtInProfiles.SelectedItem);
             foreach (StampProfile profile in _profiles.BuiltInProfiles())
             {
@@ -462,7 +491,7 @@ namespace PdfSignerWindows
                 return;
             }
 
-            _profile = _profiles.LoadProfile(dialog.FileName);
+            _profile = _profiles.LoadProfile(dialog.FileName, true);
             LoadProfileToControls();
         }
 
@@ -508,7 +537,7 @@ namespace PdfSignerWindows
 
         private void OnPreviewMouseDown(object sender, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left)
+            if (!_zoom.Checked && e.Button == MouseButtons.Left)
             {
                 _draggingStamp = true;
                 MoveStampToPreviewPoint(e.Location);
@@ -537,6 +566,7 @@ namespace PdfSignerWindows
             float height = _profile.Height * scale;
             float x = (point.X - page.Left - width / 2f) / scale;
             float y = (page.Bottom - point.Y - height / 2f) / scale;
+            _autoPlace.Checked = false;
             _positionMode.SelectedItem = UiText.PositionMode(StampPositionMode.Custom);
             _x.Value = Clamp((decimal)Math.Max(0, x), _x.Minimum, _x.Maximum);
             _y.Value = Clamp((decimal)Math.Max(0, y), _y.Minimum, _y.Maximum);
@@ -545,8 +575,7 @@ namespace PdfSignerWindows
 
         private Rectangle PreviewPageRectangle()
         {
-            Rectangle bounds = _preview.ClientRectangle;
-            return new Rectangle(bounds.Left + 16, bounds.Top + 16, Math.Max(160, bounds.Width - 32), Math.Max(210, bounds.Height - 32));
+            return StampPreviewRenderer.PageBounds(_preview.ClientRectangle);
         }
 
         private static StampSizeMode ParseEditorSize(string value)

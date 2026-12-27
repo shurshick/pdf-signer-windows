@@ -34,7 +34,7 @@ namespace PdfSignerWindows.Services
         {
             StampProfile minimal = new StampProfile
             {
-                Name = "ГОСТ минимальный",
+                Name = UiText.Template(StampTemplateName.GostMinimal),
                 TemplateName = StampTemplateName.GostMinimal,
                 SizeMode = StampSizeMode.Minimal,
                 IncludeOrganization = false,
@@ -50,7 +50,7 @@ namespace PdfSignerWindows.Services
 
             StampProfile standard = new StampProfile
             {
-                Name = "ГОСТ стандартный",
+                Name = UiText.Template(StampTemplateName.GostStandard),
                 TemplateName = StampTemplateName.GostStandard,
                 SizeMode = StampSizeMode.Standard,
                 IncludeReason = false,
@@ -61,7 +61,7 @@ namespace PdfSignerWindows.Services
 
             StampProfile detailed = new StampProfile
             {
-                Name = "ГОСТ подробный",
+                Name = UiText.Template(StampTemplateName.GostDetailed),
                 TemplateName = StampTemplateName.GostDetailed,
                 SizeMode = StampSizeMode.Detailed,
                 IncludeOrganization = true,
@@ -124,11 +124,13 @@ namespace PdfSignerWindows.Services
             WriteJson(SettingsPath, settings);
         }
 
-        public StampProfile LoadProfile(string path)
+        public StampProfile LoadProfile(string path, bool strict = false)
         {
             try
             {
                 StampProfile profile = ReadJson<StampProfile>(path);
+                if (strict && (profile == null || (profile.WidthMm <= 0 && profile.Width <= 0)))
+                    throw new InvalidDataException("Invalid stamp profile.");
                 if (profile == null)
                 {
                     profile = new StampProfile();
@@ -140,6 +142,7 @@ namespace PdfSignerWindows.Services
             catch (Exception ex)
             {
                 AppLogger.Error("Failed to load stamp profile", ex);
+                if (strict) throw;
                 return new StampProfile();
             }
         }
@@ -166,13 +169,20 @@ namespace PdfSignerWindows.Services
 
         private static void WriteJson<T>(string path, T value)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(T));
             using (MemoryStream memory = new MemoryStream())
             {
                 serializer.WriteObject(memory, value);
                 string json = Encoding.UTF8.GetString(memory.ToArray());
-                File.WriteAllText(path, json, new UTF8Encoding(false));
+                string temp = path + "." + Path.GetRandomFileName();
+                try
+                {
+                    File.WriteAllText(temp, json, new UTF8Encoding(false));
+                    if (File.Exists(path)) File.Replace(temp, path, null);
+                    else File.Move(temp, path);
+                }
+                finally { File.Delete(temp); }
             }
         }
     }

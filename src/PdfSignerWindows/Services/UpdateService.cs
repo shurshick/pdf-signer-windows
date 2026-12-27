@@ -1,7 +1,8 @@
 using System;
 using System.Net;
 using System.Reflection;
-using System.Text.RegularExpressions;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using PdfSignerWindows.Models;
 
 namespace PdfSignerWindows.Services
@@ -17,16 +18,14 @@ namespace PdfSignerWindows.Services
             using (WebClient client = new WebClient())
             {
                 client.Headers[HttpRequestHeader.UserAgent] = "PDF Signer Windows";
-                string json = client.DownloadString(LatestReleaseApiUrl);
-                string tagName = ExtractJsonString(json, "tag_name");
-                string url = ExtractJsonString(json, "html_url");
-
-                if (string.IsNullOrWhiteSpace(tagName) || string.IsNullOrWhiteSpace(url))
+                using (var stream = client.OpenRead(LatestReleaseApiUrl))
                 {
-                    throw new InvalidOperationException("GitHub release response did not contain release information.");
+                    var release = (ReleaseResponse)new DataContractJsonSerializer(typeof(ReleaseResponse)).ReadObject(stream);
+                    if (ParseVersion(release?.Tag) == null)
+                        throw new InvalidOperationException("GitHub release version is missing or invalid.");
+                    return new ReleaseInfo(release.Tag,
+                        "https://github.com/shurshick/pdf-signer-windows/releases/tag/" + Uri.EscapeDataString(release.Tag));
                 }
-
-                return new ReleaseInfo(tagName, url);
             }
         }
 
@@ -65,15 +64,11 @@ namespace PdfSignerWindows.Services
             return Version.TryParse(normalized, out version) ? version : null;
         }
 
-        private static string ExtractJsonString(string json, string property)
+        [DataContract]
+        private sealed class ReleaseResponse
         {
-            Match match = Regex.Match(json ?? string.Empty, "\"" + Regex.Escape(property) + "\"\\s*:\\s*\"(?<value>(?:\\\\.|[^\"])*)\"");
-            if (!match.Success)
-            {
-                return null;
-            }
-
-            return Regex.Unescape(match.Groups["value"].Value);
+            [DataMember(Name = "tag_name")]
+            public string Tag { get; set; }
         }
     }
 }

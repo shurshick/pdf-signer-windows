@@ -32,7 +32,7 @@ namespace PdfSignerWindows
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(430, 275);
+            ClientSize = new Size(470, 326);
 
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.Dock = DockStyle.Fill;
@@ -44,7 +44,7 @@ namespace PdfSignerWindows
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             Controls.Add(layout);
@@ -52,7 +52,7 @@ namespace PdfSignerWindows
             Label title = new Label();
             title.Dock = DockStyle.Fill;
             title.Text = _text.AppTitle;
-            title.Font = new Font(Font, FontStyle.Bold);
+            title.Font = new Font("Segoe UI Semibold", 14f);
             title.TextAlign = ContentAlignment.MiddleLeft;
             layout.Controls.Add(title, 0, 0);
 
@@ -64,12 +64,12 @@ namespace PdfSignerWindows
             projectLink.Dock = DockStyle.Fill;
             projectLink.Text = ProjectUrl;
             projectLink.TextAlign = ContentAlignment.MiddleLeft;
-            projectLink.LinkClicked += delegate { OpenUrl(ProjectUrl); };
+            projectLink.LinkClicked += delegate { DesktopStyle.Run(this, () => OpenUrl(ProjectUrl)); };
             layout.Controls.Add(projectLink, 0, 4);
 
             _checkUpdatesButton = new Button();
             _checkUpdatesButton.Text = _text.CheckUpdates;
-            _checkUpdatesButton.Width = 170;
+            _checkUpdatesButton.Width = 210;
             _checkUpdatesButton.Height = 28;
             _checkUpdatesButton.Click += async delegate { await CheckUpdates(); };
             layout.Controls.Add(_checkUpdatesButton, 0, 5);
@@ -91,6 +91,7 @@ namespace PdfSignerWindows
             layout.Controls.Add(bottom, 0, 7);
 
             AcceptButton = close;
+            DesktopStyle.Apply(this, _checkUpdatesButton);
         }
 
         private async Task CheckUpdates()
@@ -101,6 +102,7 @@ namespace PdfSignerWindows
             try
             {
                 ReleaseInfo latest = await Task.Run(delegate { return _updateService.GetLatestRelease(); });
+                if (IsDisposed || !Visible) return;
                 if (_updateService.IsNewerThanCurrent(latest.TagName))
                 {
                     _status.Text = _text.UpdateAvailable(latest.TagName);
@@ -124,6 +126,7 @@ namespace PdfSignerWindows
             }
             catch (Exception ex)
             {
+                if (IsDisposed || !Visible) return;
                 _status.Text = _text.UpdateCheckFailed + ": " + ex.Message;
                 MessageBox.Show(this, ex.Message, _text.UpdateCheckFailed, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }

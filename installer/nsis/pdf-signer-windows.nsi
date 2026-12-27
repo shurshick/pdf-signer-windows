@@ -2,7 +2,7 @@ Unicode true
 RequestExecutionLevel user
 
 !ifndef VERSION
-  !define VERSION "0.8.1"
+  !define VERSION "0.9.0"
 !endif
 
 !define APP_NAME "PDF Signer Windows"
@@ -14,7 +14,7 @@ RequestExecutionLevel user
 Name "${APP_NAME}"
 OutFile "..\..\artifacts\pdf-signer-windows-${VERSION}-setup.exe"
 InstallDir "$LOCALAPPDATA\${APP_NAME}"
-InstallDirRegKey HKCU "Software\${COMPANY}\${APP_NAME}" "InstallDir"
+InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 Icon "..\..\src\PdfSignerWindows\Assets\app-icon.ico"
 UninstallIcon "..\..\src\PdfSignerWindows\Assets\app-icon.ico"
 
@@ -58,8 +58,10 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\${APP_NAME}"
 
   Delete "$INSTDIR\${APP_EXE}"
-  Delete "$INSTDIR\*.dll"
-  Delete "$INSTDIR\*.config"
+  Delete "$INSTDIR\itextsharp.dll"
+  Delete "$INSTDIR\BouncyCastle.Cryptography.dll"
+  Delete "$INSTDIR\${APP_EXE}.config"
+  Delete "$INSTDIR\PdfSignerWindows.pdb"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 

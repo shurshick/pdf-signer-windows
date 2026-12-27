@@ -42,7 +42,7 @@ namespace PdfSignerWindows
         {
             Text = _text.VerificationTitle;
             StartPosition = FormStartPosition.CenterParent;
-            MinimumSize = new System.Drawing.Size(760, 560);
+            MinimumSize = new System.Drawing.Size(860, 560);
             AllowDrop = true;
             DragEnter += OnDragEnter;
             DragDrop += OnDragDrop;
@@ -61,7 +61,8 @@ namespace PdfSignerWindows
             _fileList.Dock = DockStyle.Fill;
             _fileList.DataSource = _files;
             GroupBox filesGroup = new GroupBox();
-            filesGroup.Text = _text.Files;
+            filesGroup.Text = "PDF / SIG / P7S";
+            _fileList.HorizontalScrollbar = true;
             filesGroup.Dock = DockStyle.Fill;
             filesGroup.Controls.Add(_fileList);
             root.Controls.Add(filesGroup, 0, 0);
@@ -69,13 +70,11 @@ namespace PdfSignerWindows
             TableLayoutPanel buttons = new TableLayoutPanel();
             buttons.Dock = DockStyle.Fill;
             buttons.ColumnCount = 7;
-            for (int i = 0; i < 7; i++)
-            {
-                buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 7f));
-            }
+            foreach (int weight in new[] { 20, 13, 14, 17, 16, 10, 10 })
+                buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, weight));
 
             Button add = new Button();
-            add.Text = _text.AddFiles;
+            add.Text = _text.AddForVerification;
             add.Dock = DockStyle.Fill;
             add.Click += delegate { SelectFiles(); };
             buttons.Controls.Add(add, 0, 0);
@@ -112,19 +111,19 @@ namespace PdfSignerWindows
             Button copy = new Button();
             copy.Text = _text.CopyReport;
             copy.Dock = DockStyle.Fill;
-            copy.Click += delegate { if (!string.IsNullOrWhiteSpace(_report.Text)) Clipboard.SetText(_report.Text); };
+            copy.Click += delegate { if (!string.IsNullOrWhiteSpace(_report.Text)) DesktopStyle.Run(this, () => Clipboard.SetText(_report.Text)); };
             buttons.Controls.Add(copy, 4, 0);
 
             Button saveTxt = new Button();
             saveTxt.Text = _text.ExportTxt;
             saveTxt.Dock = DockStyle.Fill;
-            saveTxt.Click += delegate { SaveReport("txt"); };
+            saveTxt.Click += delegate { DesktopStyle.Run(this, () => SaveReport("txt")); };
             buttons.Controls.Add(saveTxt, 5, 0);
 
             Button saveHtml = new Button();
             saveHtml.Text = _text.ExportHtml;
             saveHtml.Dock = DockStyle.Fill;
-            saveHtml.Click += delegate { SaveReport("html"); };
+            saveHtml.Click += delegate { DesktopStyle.Run(this, () => SaveReport("html")); };
             buttons.Controls.Add(saveHtml, 6, 0);
 
             root.Controls.Add(buttons, 0, 1);
@@ -136,6 +135,9 @@ namespace PdfSignerWindows
             _report.ReadOnly = true;
             _report.Font = new System.Drawing.Font("Consolas", 9f);
             root.Controls.Add(_report, 0, 2);
+            DesktopStyle.Apply(this, _verifyButton);
+            _files.ListChanged += delegate { _report.Clear(); };
+            FormClosing += (sender, args) => { if (!_verifyButton.Enabled) args.Cancel = true; };
         }
 
         private void SelectFiles()
@@ -159,7 +161,10 @@ namespace PdfSignerWindows
                 return;
             }
 
+            _report.Clear();
             _verifyButton.Enabled = false;
+            Controls[0].Enabled = false;
+            AllowDrop = false;
             try
             {
                 StringBuilder builder = new StringBuilder();
@@ -172,8 +177,15 @@ namespace PdfSignerWindows
 
                 _report.Text = builder.ToString();
             }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Verification failed", ex);
+                _report.Text = ErrorMessageMapper.ToUserMessage(ex);
+            }
             finally
             {
+                AllowDrop = true;
+                Controls[0].Enabled = true;
                 _verifyButton.Enabled = true;
             }
         }

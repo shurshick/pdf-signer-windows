@@ -40,22 +40,53 @@ namespace PdfSignerWindows.Services
                 throw new InvalidOperationException(suitabilityMessage);
             }
 
+            if (!saveNextToSource && string.IsNullOrWhiteSpace(outputDirectory))
+                throw new InvalidOperationException(new Localization().SelectOutputFolder);
+
             string effectiveOutputDirectory = ResolveOutputDirectory(inputPath, outputDirectory, saveNextToSource);
             Directory.CreateDirectory(effectiveOutputDirectory);
             string outputPath = CreateOutputPath(inputPath, effectiveOutputDirectory);
 
-            if (createDetachedSignature)
+            string temp = Path.Combine(effectiveOutputDirectory, Path.GetRandomFileName());
+            string tempSig = temp + ".sig";
+            try
             {
-                StampPdfOnly(inputPath, outputPath, certificate, reason, stampProfile);
-                byte[] detachedSignature = CreateDetachedSignature(outputPath, certificate);
-                WriteDetachedSignatureFile(outputPath, effectiveOutputDirectory, detachedSignature);
-            }
-            else
-            {
-                StampAndEmbedSignature(inputPath, outputPath, certificate, reason, stampProfile);
-            }
+                if (createDetachedSignature)
+                {
+                    StampPdfOnly(inputPath, temp, certificate, reason, stampProfile);
+                    byte[] signature = CreateDetachedSignature(temp, certificate);
+                    using (var stream = new FileStream(tempSig, FileMode.CreateNew, FileAccess.Write))
+                        stream.Write(signature, 0, signature.Length);
+                }
+                else
+                {
+                    StampAndEmbedSignature(inputPath, temp, certificate, reason, stampProfile);
+                }
 
-            return outputPath;
+                // Publish only completed files, never overwrite a concurrent result.
+                File.Move(temp, outputPath);
+                if (createDetachedSignature)
+                {
+                    try { File.Move(tempSig, Path.ChangeExtension(outputPath, ".sig")); }
+                    catch
+                    {
+                        File.Delete(outputPath);
+                        throw;
+                    }
+                }
+                return outputPath;
+            }
+            finally
+            {
+                DeleteTemporary(temp);
+                DeleteTemporary(tempSig);
+            }
+        }
+
+        private static void DeleteTemporary(string path)
+        {
+            try { File.Delete(path); }
+            catch (Exception ex) { AppLogger.Error("Temporary file cleanup failed", ex); }
         }
 
         private void StampAndEmbedSignature(string inputPath, string outputPath, AppCertificateInfo certificate, string reason, StampProfile stampProfile)
@@ -72,7 +103,7 @@ namespace PdfSignerWindows.Services
                 appearance.Location = Environment.MachineName;
                 appearance.SignDate = signDate;
 
-                IExternalSignatureContainer container = new CadesExternalSignatureContainer(_signer, certificate.Thumbprint);
+                IExternalSignatureContainer container = new CadesExternalSignatureContainer(_signer, certificate);
                 MakeSignature.SignExternalContainer(appearance, container, 65536);
             }
         }
@@ -81,7 +112,7 @@ namespace PdfSignerWindows.Services
         {
             using (PdfReader reader = new PdfReader(inputPath))
             using (FileStream output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (PdfStamper stamper = new PdfStamper(reader, output))
+            using (PdfStamper stamper = new PdfStamper(reader, output, '\0', true))
             {
                 DateTime signDate = DateTime.Now;
                 DrawStamp(stamper, reader, certificate, reason, signDate, stampProfile);
@@ -92,14 +123,8 @@ namespace PdfSignerWindows.Services
         {
             using (FileStream input = new FileStream(inputPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                return _signer.SignDetached(input, certificate.Thumbprint);
+                return _signer.SignDetached(input, certificate);
             }
-        }
-
-        private static void WriteDetachedSignatureFile(string inputPath, string outputDirectory, byte[] signature)
-        {
-            string signaturePath = CreateDetachedSignaturePath(inputPath, outputDirectory);
-            File.WriteAllBytes(signaturePath, signature);
         }
 
         private static void DrawStamp(PdfStamper stamper, PdfReader reader, AppCertificateInfo certificate, string reason, DateTime signDate, StampProfile profile)
@@ -125,6 +150,8 @@ namespace PdfSignerWindows.Services
                 }
 
                 Rectangle page = reader.GetPageSizeWithRotation(pageNumber);
+                if (profile.Width + 4 > page.Width || profile.Height + 4 > page.Height)
+                    throw new InvalidOperationException(new Localization().StampOverflow);
                 Rectangle stamp = profile.AutoPlace ? placementService.FindPlacement(reader, pageNumber, profile) : BuildStampRectangle(page, profile);
                 PdfContentByte canvas = stamper.GetOverContent(pageNumber);
                 PdfGState state = new PdfGState();
@@ -151,14 +178,15 @@ namespace PdfSignerWindows.Services
                     stamp.Top - 5f,
                     Math.Max(validation.FontSize + 1.4f, validation.FontSize * 1.22f),
                     Element.ALIGN_LEFT);
-                column.Go();
+                if (ColumnText.HasMoreText(column.Go()))
+                    throw new InvalidOperationException(new Localization().StampOverflow);
                 canvas.RestoreState();
             }
         }
 
         private static float LogoTextOffset(StampProfile profile)
         {
-            return HasLogo(profile) ? Math.Min(42f, profile.Width * 0.22f) : 0f;
+            return HasLogo(profile) ? StampLayoutValidator.LogoWidth(profile) + 4f : 0f;
         }
 
         private static bool HasLogo(StampProfile profile)
@@ -184,8 +212,8 @@ namespace PdfSignerWindows.Services
                 }
 
                 iTextSharp.text.Image logo = iTextSharp.text.Image.GetInstance(profile.LogoPath);
-                float maxWidth = Math.Min(38f, stamp.Width * 0.2f) * profile.LogoScalePercent / 100f;
-                float maxHeight = Math.Min(38f, stamp.Height - 12f) * profile.LogoScalePercent / 100f;
+                float maxWidth = StampLayoutValidator.LogoWidth(profile);
+                float maxHeight = Math.Min(stamp.Height - 12f, 38f * profile.LogoScalePercent / 100f);
                 logo.ScaleToFit(maxWidth, maxHeight);
                 logo.SetAbsolutePosition(stamp.Left + 6f, stamp.Top - 6f - logo.ScaledHeight);
                 canvas.AddImage(logo);
@@ -224,7 +252,8 @@ namespace PdfSignerWindows.Services
                 return BaseFont.CreateFont(arial, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
             }
 
-            return BaseFont.CreateFont(BaseFont.HELVETICA, BaseFont.CP1252, BaseFont.NOT_EMBEDDED);
+            string fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "segoeui.ttf");
+            return BaseFont.CreateFont(fallback, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
         }
 
         private static Rectangle BuildStampRectangle(Rectangle page, StampProfile profile)
@@ -239,7 +268,7 @@ namespace PdfSignerWindows.Services
             string candidate = Path.Combine(outputDirectory, fileName + "-signed" + extension);
             int index = 2;
 
-            while (File.Exists(candidate))
+            while (File.Exists(candidate) || File.Exists(Path.ChangeExtension(candidate, ".sig")))
             {
                 candidate = Path.Combine(outputDirectory, fileName + "-signed-" + index + extension);
                 index++;
@@ -258,35 +287,20 @@ namespace PdfSignerWindows.Services
             return outputDirectory;
         }
 
-        private static string CreateDetachedSignaturePath(string inputPath, string outputDirectory)
-        {
-            string fileName = Path.GetFileNameWithoutExtension(inputPath);
-            string candidate = Path.Combine(outputDirectory, fileName + ".sig");
-            int index = 2;
-
-            while (File.Exists(candidate))
-            {
-                candidate = Path.Combine(outputDirectory, fileName + "-" + index + ".sig");
-                index++;
-            }
-
-            return candidate;
-        }
-
         private sealed class CadesExternalSignatureContainer : IExternalSignatureContainer
         {
             private readonly CadesComSigner _signer;
-            private readonly string _thumbprint;
+            private readonly AppCertificateInfo _certificate;
 
-            public CadesExternalSignatureContainer(CadesComSigner signer, string thumbprint)
+            public CadesExternalSignatureContainer(CadesComSigner signer, AppCertificateInfo certificate)
             {
                 _signer = signer;
-                _thumbprint = thumbprint;
+                _certificate = certificate;
             }
 
             public byte[] Sign(Stream data)
             {
-                return _signer.SignDetached(data, _thumbprint);
+                return _signer.SignDetached(data, _certificate);
             }
 
             public void ModifySigningDictionary(PdfDictionary signDic)

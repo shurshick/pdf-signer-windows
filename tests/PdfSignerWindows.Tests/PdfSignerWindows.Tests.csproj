@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="System.Security" />
+    <Reference Include="System.Windows.Forms" />
     <ProjectReference Include="..\..\src\PdfSignerWindows\PdfSignerWindows.csproj" />
   </ItemGroup>
 </Project>

@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Security.Cryptography.X509Certificates;
+using PdfSignerWindows.Models;
 using Microsoft.CSharp.RuntimeBinder;
 using System.Runtime.InteropServices;
 
 namespace PdfSignerWindows.Services
 {
-    public sealed class CadesComSigner
+    public class CadesComSigner
     {
         private const int CadescomLocalMachineStore = 1;
         private const int CadescomCurrentUserStore = 2;
@@ -23,15 +25,15 @@ namespace PdfSignerWindows.Services
                 && Type.GetTypeFromProgID("CAdESCOM.Store") != null;
         }
 
-        public byte[] SignDetached(Stream content, string certificateThumbprint)
+        public virtual byte[] SignDetached(Stream content, CertificateInfo selected)
         {
             byte[] bytes = ReadAllBytes(content);
             string base64Content = Convert.ToBase64String(bytes);
-            string base64Signature = SignDetachedBase64(base64Content, certificateThumbprint);
+            string base64Signature = SignDetachedBase64(base64Content, selected);
             return Convert.FromBase64String(base64Signature);
         }
 
-        private string SignDetachedBase64(string base64Content, string certificateThumbprint)
+        private string SignDetachedBase64(string base64Content, CertificateInfo selected)
         {
             object store = null;
             object certificate = null;
@@ -40,7 +42,7 @@ namespace PdfSignerWindows.Services
 
             try
             {
-                certificate = FindCertificate(certificateThumbprint, out store);
+                certificate = FindCertificate(selected, out store);
                 if (certificate == null)
                 {
                     throw new InvalidOperationException("Certificate with the selected thumbprint was not found by CAdESCOM.");
@@ -79,40 +81,16 @@ namespace PdfSignerWindows.Services
             }
         }
 
-        private static object FindCertificate(string thumbprint, out object openedStore)
+        private static object FindCertificate(CertificateInfo selected, out object openedStore)
         {
-            string normalizedThumbprint = (thumbprint ?? string.Empty).Replace(" ", string.Empty).ToUpperInvariant();
-            int[] locations = new[] { CadescomCurrentUserStore, CadescomLocalMachineStore };
-
-            foreach (int location in locations)
-            {
-                object store = null;
-                try
-                {
-                    store = CreateComObject("CAdESCOM.Store");
-                    dynamic dynamicStore = store;
-                    dynamicStore.Open(location, CapicomMyStore, CapicomStoreOpenMaximumAllowed);
-
-                    dynamic certificates = dynamicStore.Certificates;
-                    dynamic found = certificates.Find(CapicomCertificateFindSha1Hash, normalizedThumbprint, false);
-                    if (found.Count > 0)
-                    {
-                        openedStore = store;
-                        return found.Item(1);
-                    }
-
-                    CloseStore(store);
-                    ReleaseComObject(store);
-                }
-                catch
-                {
-                    CloseStore(store);
-                    ReleaseComObject(store);
-                }
-            }
-
-            openedStore = null;
-            return null;
+            openedStore = CreateComObject("CAdESCOM.Store");
+            dynamic store = openedStore;
+            int location = selected.StoreLocation == StoreLocation.LocalMachine
+                ? CadescomLocalMachineStore : CadescomCurrentUserStore;
+            store.Open(location, CapicomMyStore, CapicomStoreOpenMaximumAllowed);
+            dynamic certificates = store.Certificates;
+            dynamic found = certificates.Find(CapicomCertificateFindSha1Hash, selected.Thumbprint, false);
+            return found.Count > 0 ? found.Item(1) : null;
         }
 
         private static object CreateComObject(string progId)

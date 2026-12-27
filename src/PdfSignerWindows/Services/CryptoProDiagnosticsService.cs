@@ -19,7 +19,7 @@ namespace PdfSignerWindows.Services
 
         public CryptoProDiagnosticsService()
             : this(
-                Type.GetTypeFromProgID,
+                ProbeComType,
                 LoadCertificateInfosFromStores,
                 DetectCryptoProInstalled,
                 delegate { return new UpdateService().GetCurrentVersion(); })
@@ -89,6 +89,16 @@ namespace PdfSignerWindows.Services
             }
 
             return AppLogger.Sanitize(builder.ToString());
+        }
+
+        private static Type ProbeComType(string progId)
+        {
+            Type type = Type.GetTypeFromProgID(progId);
+            if (type == null) return null;
+            object instance = Activator.CreateInstance(type);
+            if (System.Runtime.InteropServices.Marshal.IsComObject(instance))
+                System.Runtime.InteropServices.Marshal.ReleaseComObject(instance);
+            return type;
         }
 
         private void CheckCadesCom(DiagnosticReport report)
@@ -202,7 +212,11 @@ namespace PdfSignerWindows.Services
             List<CertificateDiagnosticInfo> result = new List<CertificateDiagnosticInfo>();
             foreach (X509Certificate2 certificate in LoadCertificatesFromStores())
             {
-                result.Add(BuildCertificateInfo(certificate));
+                using (certificate)
+                {
+                    try { result.Add(BuildCertificateInfo(certificate)); }
+                    catch (CryptographicException ex) { AppLogger.Error("Certificate unavailable", ex); }
+                }
             }
 
             return result;
@@ -286,7 +300,7 @@ namespace PdfSignerWindows.Services
                 store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
                 foreach (X509Certificate2 certificate in store.Certificates)
                 {
-                    result.Add(new X509Certificate2(certificate));
+                    result.Add(certificate);
                 }
             }
             finally

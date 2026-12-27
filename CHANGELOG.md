@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.0
+
+- Updated desktop UI and stamp preview, verification of all signed revisions and detached output, certificate selection, settings, installer and artifact checks.
+
 ## v0.8.1
 
 - Increased the certificate selection area in the main window so several certificates remain visible.

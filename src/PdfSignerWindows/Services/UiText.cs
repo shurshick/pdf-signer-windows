@@ -5,14 +5,16 @@ namespace PdfSignerWindows.Services
 {
     public static class UiText
     {
+        private static bool Russian => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
+
         public static string Template(StampTemplateName value)
         {
             switch (value)
             {
-                case StampTemplateName.GostMinimal: return "ГОСТ минимальный";
-                case StampTemplateName.GostStandard: return "ГОСТ стандартный";
-                case StampTemplateName.GostDetailed: return "ГОСТ подробный";
-                default: return "Пользовательский";
+                case StampTemplateName.GostMinimal: return Russian ? "ГОСТ минимальный" : "GOST minimal";
+                case StampTemplateName.GostStandard: return Russian ? "ГОСТ стандартный" : "GOST standard";
+                case StampTemplateName.GostDetailed: return Russian ? "ГОСТ подробный" : "GOST detailed";
+                default: return Russian ? "Пользовательский" : "Custom";
             }
         }
 
@@ -20,10 +22,10 @@ namespace PdfSignerWindows.Services
         {
             switch (value)
             {
-                case StampPageMode.First: return "Первая";
-                case StampPageMode.Last: return "Последняя";
-                case StampPageMode.Specific: return "Указанная";
-                default: return "Все страницы";
+                case StampPageMode.First: return Russian ? "Первая" : "First";
+                case StampPageMode.Last: return Russian ? "Последняя" : "Last";
+                case StampPageMode.Specific: return Russian ? "Указанная" : "Specific";
+                default: return Russian ? "Все страницы" : "All pages";
             }
         }
 
@@ -31,11 +33,11 @@ namespace PdfSignerWindows.Services
         {
             switch (value)
             {
-                case StampPositionMode.TopLeft: return "Сверху слева";
-                case StampPositionMode.TopRight: return "Сверху справа";
-                case StampPositionMode.BottomLeft: return "Снизу слева";
-                case StampPositionMode.Custom: return "Пользовательская";
-                default: return "Снизу справа";
+                case StampPositionMode.TopLeft: return Russian ? "Сверху слева" : "Top left";
+                case StampPositionMode.TopRight: return Russian ? "Сверху справа" : "Top right";
+                case StampPositionMode.BottomLeft: return Russian ? "Снизу слева" : "Bottom left";
+                case StampPositionMode.Custom: return Russian ? "Пользовательская" : "Custom";
+                default: return Russian ? "Снизу справа" : "Bottom right";
             }
         }
 
@@ -45,14 +47,14 @@ namespace PdfSignerWindows.Services
             {
                 case StampSizeMode.Small:
                 case StampSizeMode.Minimal:
-                    return "Минимальный";
+                    return Russian ? "Минимальный" : "Minimal";
                 case StampSizeMode.Large:
                 case StampSizeMode.Detailed:
-                    return "Подробный";
+                    return Russian ? "Подробный" : "Detailed";
                 case StampSizeMode.Custom:
-                    return "Пользовательский";
+                    return Russian ? "Пользовательский" : "Custom";
                 default:
-                    return "Стандартный";
+                    return Russian ? "Стандартный" : "Standard";
             }
         }
 

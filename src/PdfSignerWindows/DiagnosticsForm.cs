@@ -22,12 +22,13 @@ namespace PdfSignerWindows
         {
             _text = text;
             InitializeComponent();
+            DesktopStyle.Apply(this, _runButton);
         }
 
         private void InitializeComponent()
         {
             Text = _text.DiagnosticsTitle;
-            MinimumSize = new Size(760, 520);
+            MinimumSize = new Size(780, 520);
             StartPosition = FormStartPosition.CenterParent;
 
             TableLayoutPanel layout = new TableLayoutPanel();
@@ -43,20 +44,20 @@ namespace PdfSignerWindows
             buttons.Dock = DockStyle.Fill;
             buttons.FlowDirection = FlowDirection.LeftToRight;
 
-            _runButton = CreateButton(_text.RunDiagnostics, 140);
+            _runButton = CreateButton(_text.RunDiagnostics, 195);
             _runButton.Click += async delegate { await RunDiagnostics(); };
             buttons.Controls.Add(_runButton);
 
-            _copyButton = CreateButton(_text.CopyReport, 130);
-            _copyButton.Click += delegate { CopyReport(); };
+            _copyButton = CreateButton(_text.CopyReport, 125);
+            _copyButton.Click += delegate { DesktopStyle.Run(this, CopyReport); };
             buttons.Controls.Add(_copyButton);
 
-            _saveButton = CreateButton(_text.SaveReport, 130);
-            _saveButton.Click += delegate { SaveReport(); };
+            _saveButton = CreateButton(_text.SaveReport, 158);
+            _saveButton.Click += delegate { DesktopStyle.Run(this, SaveReport); };
             buttons.Controls.Add(_saveButton);
 
-            Button logs = CreateButton(_text.OpenLogsFolder, 150);
-            logs.Click += delegate { OpenLogsFolder(); };
+            Button logs = CreateButton(_text.OpenLogsFolder, 180);
+            logs.Click += delegate { DesktopStyle.Run(this, OpenLogsFolder); };
             buttons.Controls.Add(logs);
 
             layout.Controls.Add(buttons, 0, 0);

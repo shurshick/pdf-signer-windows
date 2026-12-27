@@ -1,5 +1,9 @@
 # Release Notes
 
+## v0.9.0
+
+[Описание релиза на русском и английском / Release notes](docs/releases/v0.9.0.md)
+
 ## v0.8.1
 
 Maintenance release after the v0.8.0 UI polish prerelease.
